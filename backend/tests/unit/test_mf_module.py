@@ -14,6 +14,7 @@ import io
 import re
 from dataclasses import fields
 from datetime import date, datetime
+from pathlib import Path
 
 import pytest
 from openpyxl import Workbook
@@ -2431,6 +2432,77 @@ def test_parse_sebi_xlsx_motilal_oswal_back_to_index_banner_not_scheme_name():
 
     assert len(rows) == 1
     assert rows[0]["scheme_name"] == "Motilal Oswal Nifty 50 ETF"
+
+
+def test_motilal_oswal_real_june2026_fixture_survives_write_decision_path():
+    """B109 (2026-09-30 BLOCKERS.md re-verification): filed as "June 2026
+    file extracts 6,369 raw rows but writes 0 (parsed_zero_written)" and
+    marked undiagnosed. Investigation traced this to the EXACT symptom PR
+    #562 (commit 3b5ab5c1, 2026-07-12) already fixed: a row-level `weight_pct
+    *= 100` special case for MOTILAL_OSWAL corrupted every row 100x, pushing
+    every scheme's weight sum to ~10000% and tripping
+    `_drop_over_covered_funds`'s >105% guard, discarding the whole file.
+    That fix is already on `main` (removed the special case; weight now
+    flows raw into `_normalize_fraction_weight_groups`) — B109 is a STALE
+    duplicate of #562, filed either from a re-verification against a
+    lagging prod deployment or without checking git history first.
+
+    This test is the missing piece: #562's own regression tests
+    (test_extract_sebi_row_motilal_oswal_not_double_scaled_2026_07_12,
+    test_motilal_oswal_full_scheme_survives_upsert_pipeline_2026_07_12)
+    are both synthetic single-scheme fixtures. This one runs the REAL
+    June-2026 file (trimmed to 2 real per-scheme sheets — 'Index' +
+    'YO01'/Nifty 50 ETF + 'YO15'/Liquid Fund — fetched live 2026-09-30 from
+    motilaloswalmf.com's own AEM API, byte-identical layout, just fewer
+    sheets) through the full parse -> fraction-normalize -> over-covered-drop
+    "write-decision" path (everything `_upsert_constituents` does before it
+    needs a DB connection for ISIN resolution), proving end-to-end that a
+    real disclosure file now survives to >0 would-write rows instead of 0."""
+    fixture_path = Path(__file__).parent.parent / "fixtures" / "motilal_oswal_june2026_trimmed.xlsx"
+    file_bytes = fixture_path.read_bytes()
+
+    parsed = _parse_sebi_xlsx(file_bytes, "MOTILAL_OSWAL")
+    assert len(parsed) > 0  # raw extraction — matches the real 6,369-row shape (trimmed here)
+
+    # Mirror _upsert_constituents's pre-DB filtering exactly (scheme-name ->
+    # isin resolution is the only step that needs a real DB — each of the 2
+    # real schemes in this fixture gets its own stand-in ISIN, same as real
+    # DB resolution would, so _drop_over_covered_funds sums per-fund not
+    # across unrelated schemes).
+    _stand_in_isin = {
+        "Motilal Oswal Nifty 50 ETF": "INF247L01AB0",
+        "Motilal Oswal Liquid Fund": "INF247L01CD0",
+    }
+    batch = [
+        {
+            "isin": _stand_in_isin[r["scheme_name"]],
+            "constituent_name": r["constituent_name"],
+            "as_of_month": r["as_of_month"],
+            "constituent_isin": r.get("constituent_isin"),
+            "sector": r.get("sector"),
+            "rating": r.get("rating"),
+            "weight_pct": r["weight_pct"],
+            "market_value_cr": r.get("market_value_cr"),
+            "source_amc": "MOTILAL_OSWAL",
+        }
+        for r in parsed
+        if not r.get("is_total_row") and r.get("as_of_month") is not None
+    ]
+    assert len(batch) > 0
+
+    batch = _normalize_fraction_weight_groups(batch, "MOTILAL_OSWAL")
+    written = _drop_over_covered_funds(batch, "MOTILAL_OSWAL")
+
+    # The #562 regression: a 100x-corrupted file summed each fund to ~10000%
+    # and _drop_over_covered_funds silently dropped every row. A healthy file
+    # must survive with > 0 rows, ALL of them (nothing over-covered), and
+    # each scheme's own weight_pct sum near 100%.
+    assert len(written) == len(batch)
+    for isin in _stand_in_isin.values():
+        fund_rows = [r for r in written if r["isin"] == isin]
+        assert fund_rows
+        total_weight = sum(r["weight_pct"] for r in fund_rows if r["weight_pct"] is not None)
+        assert 95.0 <= total_weight <= 105.0
 
 
 # --- B103 (2026-07-12): CANARA_ROBECO paginated-query discovery re-fix ------
