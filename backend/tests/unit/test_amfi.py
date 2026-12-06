@@ -573,3 +573,42 @@ class TestParseNavallEightFieldLayout:
     def test_plain_parser_handles_both_layouts(self):
         assert len(parse_navall(NAVALL_V2_FIXTURE)) == 5
         assert len(parse_navall(NAVALL_FIXTURE)) == 3
+
+
+# ---------------------------------------------------------------------------
+# History report, new column order (seen 2026-12-06) — lines copied from the live file.
+# ---------------------------------------------------------------------------
+
+NAV_HISTORY_V2_FIXTURE = """\
+Scheme Code;NAV Name;Plan;Option;ISIN Div Payout/ISIN Growth;ISIN Div Reinvestment;Net Asset Value;Date
+
+Open Ended Schemes ( Equity Scheme - Multi Cap Fund )
+
+Aditya Birla Sun Life Mutual Fund
+148921;Aditya Birla Sun Life Multi-Cap Fund-Direct Growth;Direct Plan;GROWTH;INF209KB1Y49;;23.60;01-Dec-2026
+148921;Aditya Birla Sun Life Multi-Cap Fund-Direct Growth;Direct Plan;GROWTH;INF209KB1Y49;;23.46;02-Dec-2026
+148920;Aditya Birla Sun Life Multi-Cap Fund-Direct IDCW Payout;Direct Plan;IDCW Payout;INF209KB1Y56;INF209KB1Y64;19.42;01-Dec-2026
+148999;Sample Bad NAV Fund;;;INF209KB1Z99;;N.A.;01-Dec-2026
+"""
+
+
+class TestParseNavHistoryNewColumnOrder:
+    def test_new_order_rows_are_parsed(self):
+        rows = parse_nav_history(NAV_HISTORY_V2_FIXTURE)
+        assert len(rows) == 3  # N.A. NAV skipped; header skipped
+
+    def test_new_order_field_mapping(self):
+        row = parse_nav_history(NAV_HISTORY_V2_FIXTURE)[2]
+        assert row.amfi_code == "148920"
+        assert row.isin_growth == "INF209KB1Y56"
+        assert row.isin_reinvest == "INF209KB1Y64"
+        assert row.nav == pytest.approx(19.42)
+        assert row.nav_date == datetime.date(2026, 12, 1)
+        assert parse_nav_history(NAV_HISTORY_V2_FIXTURE)[0].isin_reinvest is None
+
+    def test_old_order_still_parses_and_bad_nav_is_not_misread(self):
+        # The old fixture has an "N.A." NAV line with numeric repurchase/sale prices:
+        # it must stay skipped, never be read as a new-order row.
+        rows = parse_nav_history(NAV_HISTORY_FIXTURE)
+        assert len(rows) == 2
+        assert all(r.isin_growth and r.isin_growth.startswith("INF") for r in rows)

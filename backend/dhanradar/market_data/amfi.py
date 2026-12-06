@@ -247,18 +247,32 @@ def parse_navall_with_category(text: str) -> list[NavRow]:
     return rows
 
 
+def _looks_like_isin(raw: str) -> bool:
+    """True for a 12-character alphanumeric ISIN (e.g. ``INF209KB1Y49``)."""
+    s = raw.strip()
+    return len(s) == 12 and s.isalnum()
+
+
 def _parse_history_line(line: str) -> NavRow | None:
     """
     Parse ONE line of the HISTORICAL AMFI report (DownloadNAVHistoryReport_Po.aspx).
 
-    Expected format — 8 fields, ";" delimiter, DIFFERENT column order
-    compared to NAVAll.txt::
+    8 fields, ";" delimiter. AMFI has shipped two column orders:
+
+    * old (until about 2026-08)::
 
         Scheme Code;Scheme Name;ISIN Div Payout/ISIN Growth;
         ISIN Div Reinvestment;Net Asset Value;Repurchase Price;Sale Price;Date
 
-    Field mapping: [0] code, [1] name, [2] ISIN growth, [3] ISIN reinvest,
-    [4] NAV, [5] Repurchase (ignored), [6] Sale (ignored), [7] Date.
+    * new (seen 2026-12-06)::
+
+        Scheme Code;NAV Name;Plan;Option;ISIN Div Payout/ISIN Growth;
+        ISIN Div Reinvestment;Net Asset Value;Date
+
+    Both have 8 fields, so the order is told apart per line by field [4]: a NAV
+    (a number) in the old order, an ISIN / blank / "-" in the new order. In the
+    new order the ISIN fields must look like ISINs, so an old-order line with an
+    "N.A." NAV can never be read as a new-order row.
 
     Returns ``None`` for lines that do not split into exactly 8 fields, the
     column-header row, or rows with unparseable NAV/date.
@@ -273,15 +287,23 @@ def _parse_history_line(line: str) -> NavRow | None:
     if parts[0].strip().lower() == _SCHEME_CODE_HEADER:
         return None
     nav = _parse_nav(parts[4])
-    if nav is None:
-        return None
+    if nav is not None:
+        isin_growth_raw, isin_reinvest_raw = parts[2], parts[3]  # old order
+    else:
+        isin_growth_raw, isin_reinvest_raw = parts[4], parts[5]  # new order
+        for raw in (isin_growth_raw, isin_reinvest_raw):
+            if _isin_or_none(raw) is not None and not _looks_like_isin(raw):
+                return None
+        nav = _parse_nav(parts[6])
+        if nav is None:
+            return None
     nav_date = _parse_date(parts[7])
     if nav_date is None:
         return None
     return NavRow(
         amfi_code=parts[0].strip(),
-        isin_growth=_isin_or_none(parts[2]),
-        isin_reinvest=_isin_or_none(parts[3]),
+        isin_growth=_isin_or_none(isin_growth_raw),
+        isin_reinvest=_isin_or_none(isin_reinvest_raw),
         scheme_name=parts[1].strip(),
         nav=nav,
         nav_date=nav_date,
