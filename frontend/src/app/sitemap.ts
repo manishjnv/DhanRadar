@@ -50,6 +50,7 @@ import type { MetadataRoute } from 'next';
 import { fetchFundCategoriesServer, fetchFundIsinsPageServer } from '@/features/mf/server-api';
 import { SITE_URL } from '@/features/mf/fundMetadata';
 import { CONFIGS } from '@/components/calculators/registry';
+import { liveInsights } from '@/content/insights/registry';
 
 /** A real ISIN is exactly 12 characters. The source data holds at least one
  *  malformed 11-character value (PENDING_TASKS 2.5) — never emit it as a URL. */
@@ -60,8 +61,9 @@ export const isValidIsin = (isin: string): boolean => /^[A-Z0-9]{12}$/.test(isin
  *  No `lastModified`: there is no honest per-page change date to report. */
 export const STATIC_PATHS: string[] = [
   '/', '/mf/explore', '/mf/leaderboard', '/mf/compare', '/mood', '/calculators',
-  '/learn/concepts', '/learn/tax', '/learn/tax/calendar', '/methodology', '/pricing', '/contact',
+  '/learn/concepts', '/learn/tax', '/learn/tax/calendar', '/methodology', '/pricing', '/contact', '/insights',
   ...Object.keys(CONFIGS).map((slug) => `/calculators/${slug}`),
+  ...liveInsights().map((a) => `/insights/${a.slug}`),
 ];
 
 export const dynamic = 'force-dynamic';
