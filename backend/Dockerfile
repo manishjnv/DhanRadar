@@ -28,7 +28,14 @@ RUN mkdir -p /tmp/dhanradar_cas && chown appuser:appgroup /tmp/dhanradar_cas
 # ENV (not ARG) so PLAYWRIGHT_BROWSERS_PATH persists into the runtime layer;
 # without it, root installs to /root/.cache and appuser looks in ~/.cache → ENOENT.
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
-RUN playwright install --with-deps chromium
+# libatomic1 first: the Node binary inside the Playwright driver links against
+# libatomic.so.1, and python:3.12-slim on Debian 13 (trixie) no longer ships it.
+# Without it `playwright` itself cannot start, so `--with-deps` never gets the
+# chance to install anything (RCA 2026-12-06: 14 failed auto-deploys).
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends libatomic1 && \
+    rm -rf /var/lib/apt/lists/* && \
+    playwright install --with-deps chromium
 
 # Switch to non-root user
 USER appuser
