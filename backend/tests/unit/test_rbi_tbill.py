@@ -227,6 +227,13 @@ class TestFetchTbillYield:
         with pytest.raises(ProviderError, match="header order not 91/182/364-Day"):
             await fetch_tbill_yield(client)
 
+    async def test_padded_header_cells_are_accepted(self):
+        """RBI padded the label cell ("T-Bill </td>") on 2026-12-02 -> still parses."""
+        html = DETAIL_HTML_VALID.replace('class="head">T-Bill</td>', 'class="head">T-Bill </td>')
+        assert html != DETAIL_HTML_VALID
+        row = await fetch_tbill_yield(_make_client(detail_html=html))
+        assert row.indicator_value == pytest.approx(5.2521)
+
     async def test_cutoff_row_missing(self):
         """Detail page has no 'Cut-off Price...Yield at Cut-Off Price' row -> ProviderError."""
         client = _make_client(detail_html=DETAIL_HTML_NO_ROW)
