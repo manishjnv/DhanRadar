@@ -140,6 +140,10 @@ def _advisory_scan_files():
                 continue
             seen.add(p)
             yield p
+    # Insights articles are markdown; ASSET_EXT deliberately excludes .md elsewhere.
+    content = ROOT / "frontend" / "src" / "content"
+    if content.exists():
+        yield from content.rglob("*.md")
 
 
 for p in _advisory_scan_files():

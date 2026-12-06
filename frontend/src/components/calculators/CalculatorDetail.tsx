@@ -9,7 +9,7 @@
  */
 import Link from 'next/link';
 import { IconTile } from './ui';
-import { getConfig, humanizeSlug, CONFIGS } from './registry';
+import { getConfig, humanizeSlug, CONFIGS, type CalcConfig } from './registry';
 import { AccumulationDetail } from './AccumulationDetail';
 import { GoalDetail } from './GoalDetail';
 import { LoanDetail } from './LoanDetail';
@@ -71,44 +71,52 @@ export function CalculatorDetail({ slug }: { slug: string }) {
         </div>
       </div>
 
-      {config && config.kind === 'accumulation' && <AccumulationDetail key={config.slug} config={config} />}
-      {config && config.kind === 'goal' && <GoalDetail key={config.slug} config={config} />}
-      {config && config.kind === 'loan' && <LoanDetail key={config.slug} config={config} />}
-      {config && config.kind === 'prepayment' && <PrepaymentDetail key={config.slug} config={config} />}
-      {config && config.kind === 'loan-compare' && <LoanCompareDetail key={config.slug} config={config} />}
-      {config && config.kind === 'rate' && <RateDetail key={config.slug} config={config} />}
-      {config && config.kind === 'rule' && <RuleDetail key={config.slug} config={config} />}
-      {config && config.kind === 'xirr' && <XirrDetail key={config.slug} config={config} />}
-      {config && config.kind === 'tax' && <TaxDetail key={config.slug} config={config} />}
-      {config && config.kind === 'post-tax' && <PostTaxReturnDetail key={config.slug} config={config} />}
-      {config && config.kind === 'exit-load' && <ExitLoadDetail key={config.slug} config={config} />}
-      {config && config.kind === 'dividend' && <DividendTaxDetail key={config.slug} config={config} />}
-      {config && config.kind === 'tax-harvesting' && <TaxHarvestingDetail key={config.slug} config={config} />}
-      {config && config.kind === 'portfolio-tax' && <PortfolioTaxDetail key={config.slug} config={config} />}
-      {config && config.kind === 'redemption-planner' && <RedemptionPlannerDetail key={config.slug} config={config} />}
-      {config && config.kind === 'swp' && <SwpDetail key={config.slug} config={config} />}
-      {config && config.kind === 'stp' && <StpDetail key={config.slug} config={config} />}
-      {config && config.kind === 'sip-delay' && <SipDelayDetail key={config.slug} config={config} />}
-      {config && config.kind === 'inflation-return' && <InflationReturnDetail key={config.slug} config={config} />}
-      {config && config.kind === 'retirement' && <RetirementDetail key={config.slug} config={config} />}
-      {config && config.kind === 'fire' && <FireDetail key={config.slug} config={config} />}
-      {config && config.kind === 'passive-income' && <PassiveIncomeDetail key={config.slug} config={config} />}
-      {config && config.kind === 'corpus' && <CorpusDetail key={config.slug} config={config} />}
-      {config && config.kind === 'scheme' && <SchemeDetail key={config.slug} config={config} />}
-      {config && config.kind === 'nps' && <NpsDetail key={config.slug} config={config} />}
-      {config && config.kind === 'networth' && <NetWorthDetail key={config.slug} config={config} />}
-      {config && config.kind === 'hlv' && <HlvDetail key={config.slug} config={config} />}
-      {config && config.kind === 'term-cover' && <TermCoverDetail key={config.slug} config={config} />}
-      {config && config.kind === 'health-cover' && <HealthCoverDetail key={config.slug} config={config} />}
-      {config && config.kind === 'vs-sip-lumpsum' && <SipVsLumpsumDetail key={config.slug} config={config} />}
-      {config && config.kind === 'vs-fd-debt' && <FdVsDebtDetail key={config.slug} config={config} />}
-      {config && config.kind === 'vs-regime' && <RegimeDetail key={config.slug} config={config} />}
-      {config && config.kind === 'vs-rent-buy' && <RentVsBuyDetail key={config.slug} config={config} />}
-      {config && config.kind === 'vs-direct-regular' && <DirectVsRegularDetail key={config.slug} config={config} />}
+      {config && <CalculatorBody config={config} />}
       {!config && <ComingSoon />}
 
       <p className="mx-auto mt-7 max-w-[880px] text-center text-caption leading-relaxed text-ink-faint">{DISCLAIMER_CALC}</p>
     </div>
+  );
+}
+
+export function CalculatorBody({ config }: { config: CalcConfig }) {
+  return (
+    <>
+      {config.kind === 'accumulation' && <AccumulationDetail key={config.slug} config={config} />}
+      {config.kind === 'goal' && <GoalDetail key={config.slug} config={config} />}
+      {config.kind === 'loan' && <LoanDetail key={config.slug} config={config} />}
+      {config.kind === 'prepayment' && <PrepaymentDetail key={config.slug} config={config} />}
+      {config.kind === 'loan-compare' && <LoanCompareDetail key={config.slug} config={config} />}
+      {config.kind === 'rate' && <RateDetail key={config.slug} config={config} />}
+      {config.kind === 'rule' && <RuleDetail key={config.slug} config={config} />}
+      {config.kind === 'xirr' && <XirrDetail key={config.slug} config={config} />}
+      {config.kind === 'tax' && <TaxDetail key={config.slug} config={config} />}
+      {config.kind === 'post-tax' && <PostTaxReturnDetail key={config.slug} config={config} />}
+      {config.kind === 'exit-load' && <ExitLoadDetail key={config.slug} config={config} />}
+      {config.kind === 'dividend' && <DividendTaxDetail key={config.slug} config={config} />}
+      {config.kind === 'tax-harvesting' && <TaxHarvestingDetail key={config.slug} config={config} />}
+      {config.kind === 'portfolio-tax' && <PortfolioTaxDetail key={config.slug} config={config} />}
+      {config.kind === 'redemption-planner' && <RedemptionPlannerDetail key={config.slug} config={config} />}
+      {config.kind === 'swp' && <SwpDetail key={config.slug} config={config} />}
+      {config.kind === 'stp' && <StpDetail key={config.slug} config={config} />}
+      {config.kind === 'sip-delay' && <SipDelayDetail key={config.slug} config={config} />}
+      {config.kind === 'inflation-return' && <InflationReturnDetail key={config.slug} config={config} />}
+      {config.kind === 'retirement' && <RetirementDetail key={config.slug} config={config} />}
+      {config.kind === 'fire' && <FireDetail key={config.slug} config={config} />}
+      {config.kind === 'passive-income' && <PassiveIncomeDetail key={config.slug} config={config} />}
+      {config.kind === 'corpus' && <CorpusDetail key={config.slug} config={config} />}
+      {config.kind === 'scheme' && <SchemeDetail key={config.slug} config={config} />}
+      {config.kind === 'nps' && <NpsDetail key={config.slug} config={config} />}
+      {config.kind === 'networth' && <NetWorthDetail key={config.slug} config={config} />}
+      {config.kind === 'hlv' && <HlvDetail key={config.slug} config={config} />}
+      {config.kind === 'term-cover' && <TermCoverDetail key={config.slug} config={config} />}
+      {config.kind === 'health-cover' && <HealthCoverDetail key={config.slug} config={config} />}
+      {config.kind === 'vs-sip-lumpsum' && <SipVsLumpsumDetail key={config.slug} config={config} />}
+      {config.kind === 'vs-fd-debt' && <FdVsDebtDetail key={config.slug} config={config} />}
+      {config.kind === 'vs-regime' && <RegimeDetail key={config.slug} config={config} />}
+      {config.kind === 'vs-rent-buy' && <RentVsBuyDetail key={config.slug} config={config} />}
+      {config.kind === 'vs-direct-regular' && <DirectVsRegularDetail key={config.slug} config={config} />}
+    </>
   );
 }
 
