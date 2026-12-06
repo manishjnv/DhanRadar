@@ -28,6 +28,7 @@ export const metadata: Metadata = {
   description:
     'Plain-language explainers of core investing concepts — risk, volatility, diversification, asset allocation, costs, SIPs, and compounding. Educational content only — not investment advice.',
   openGraph: {
+    images: ['/opengraph-image.png'], // a page-level openGraph replaces the root default
     title:       'Investing Basics — DhanRadar',
     description: 'Plain-language explainers of core investing concepts — risk, volatility, diversification, asset allocation, costs, SIPs, and compounding.',
     type:        'website',

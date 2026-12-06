@@ -44,7 +44,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { fetchFundHeadServer } from '@/features/mf/server-api';
-import { buildFundMetadataText, buildFundJsonLd, FUND_NOT_FOUND_METADATA } from '@/features/mf/fundMetadata';
+import { buildFundMetadataText, buildFundJsonLd, buildFundBreadcrumbJsonLd, FUND_NOT_FOUND_METADATA } from '@/features/mf/fundMetadata';
 import FundDetailClientView from '@/components/mf/funddetail/FundDetailClientView';
 
 // Mandatory — see file header ("BUILD-TIME TRAP").
@@ -62,7 +62,7 @@ export async function generateMetadata({
   return {
     title,
     description,
-    openGraph: { title, description, type: 'website', siteName: 'DhanRadar' },
+    openGraph: { title, description, type: 'website', siteName: 'DhanRadar', images: ['/opengraph-image.png'] },
   };
 }
 
@@ -87,6 +87,11 @@ export default async function FundDetailPage({
         type="application/ld+json"
         // eslint-disable-next-line react/no-danger
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        // eslint-disable-next-line react/no-danger
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(buildFundBreadcrumbJsonLd(fund, params.isin)) }}
       />
 
       {/* No separate crawler summary block: the hero itself SSRs with real

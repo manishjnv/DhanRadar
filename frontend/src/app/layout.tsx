@@ -18,6 +18,7 @@ import { Instrument_Serif } from 'next/font/google';
 import { Providers } from './providers';
 import { DevBanner } from '@/components/site/DevBanner';
 import { TickerBar } from '@/components/site/TickerBar';
+import { SITE_URL } from '@/features/mf/fundMetadata';
 import './globals.css';
 import '@/styles/tokens.css';
 
@@ -29,9 +30,20 @@ const instrumentSerif = Instrument_Serif({
   display: 'swap',
 });
 
+// Site-wide SEO defaults (PENDING_TASKS 2.1/2.3). `metadataBase` makes every
+// relative metadata URL absolute; `alternates.canonical: './'` resolves against
+// each route's own pathname, so every page gets a self-canonical with the query
+// string dropped. The default share image is the file-convention
+// `app/opengraph-image.png`. A page that sets its own `openGraph` object in a
+// nested segment replaces the default, so those pages name the image themselves.
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: 'DhanRadar',
-  description: 'AI-powered Indian mutual fund & stock radar',
+  description:
+    'Educational mutual fund data for India: fund pages, comparisons, calculators and market mood. Explainable and never investment advice.',
+  alternates: { canonical: './' },
+  openGraph: { siteName: 'DhanRadar', type: 'website', locale: 'en_IN' },
+  twitter: { card: 'summary_large_image' },
 };
 
 export default function RootLayout({

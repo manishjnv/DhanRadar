@@ -49,6 +49,20 @@
 import type { MetadataRoute } from 'next';
 import { fetchFundCategoriesServer, fetchFundIsinsPageServer } from '@/features/mf/server-api';
 import { SITE_URL } from '@/features/mf/fundMetadata';
+import { CONFIGS } from '@/components/calculators/registry';
+
+/** A real ISIN is exactly 12 characters. The source data holds at least one
+ *  malformed 11-character value (PENDING_TASKS 2.5) — never emit it as a URL. */
+export const isValidIsin = (isin: string): boolean => /^[A-Z0-9]{12}$/.test(isin);
+
+/** Public, crawlable non-fund pages (PENDING_TASKS 2.4). Emitted in chunk 0.
+ *  Built calculators come from the registry, so a new one is listed on its own.
+ *  No `lastModified`: there is no honest per-page change date to report. */
+export const STATIC_PATHS: string[] = [
+  '/', '/mf/explore', '/mf/leaderboard', '/mf/compare', '/mood', '/calculators',
+  '/learn/concepts', '/learn/tax', '/learn/tax/calendar', '/methodology', '/pricing', '/contact',
+  ...Object.keys(CONFIGS).map((slug) => `/calculators/${slug}`),
+];
 
 export const dynamic = 'force-dynamic';
 
@@ -75,7 +89,7 @@ export async function collectAllIsins(): Promise<string[]> {
         page += 1;
       }
     }
-    return isins;
+    return isins.filter(isValidIsin);
   } catch {
     return [];
   }
@@ -96,9 +110,16 @@ export default async function sitemap({ id }: { id: number }): Promise<MetadataR
   const start = id * URLS_PER_SITEMAP;
   const chunk = isins.slice(start, start + URLS_PER_SITEMAP);
 
-  return chunk.map((isin) => ({
+  const funds: MetadataRoute.Sitemap = chunk.map((isin) => ({
     url: `${SITE_URL}/mf/fund/${isin}`,
     changeFrequency: 'daily',
     priority: 0.7,
   }));
+  if (id !== 0) return funds;
+  const statics: MetadataRoute.Sitemap = STATIC_PATHS.map((path) => ({
+    url: `${SITE_URL}${path === '/' ? '' : path}`,
+    changeFrequency: 'weekly',
+    priority: path === '/' ? 1 : 0.8,
+  }));
+  return [...statics, ...funds];
 }

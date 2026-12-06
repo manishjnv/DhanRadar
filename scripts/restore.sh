@@ -27,6 +27,15 @@ log()  { echo "[$(TIMESTAMP)] $*"; }
 die()  { echo "[$(TIMESTAMP)] ERROR: $*" >&2; exit 1; }
 warn() { echo "[$(TIMESTAMP)] WARNING: $*" >&2; }
 
+# ── 0. RETIRED (B112) ────────────────────────────────────────────────────────
+# This script reads plain `db.dump` only. Every backup since June 2026 (PR #334)
+# is age-encrypted (`db.dump.age`), and this script also lacks the TimescaleDB
+# version pin (B111). It cannot restore any current backup, so it stops here
+# instead of failing half-way through a destructive run.
+# Use the drill-proven path:   bash scripts/restore-db.sh   (see its header).
+# The old logic stays below for reference only.
+die "scripts/restore.sh is retired (B112): it cannot read encrypted backups. Use scripts/restore-db.sh."
+
 # ── 1. Preconditions ─────────────────────────────────────────────────────────
 
 log "=== DhanRadar restore started ==="

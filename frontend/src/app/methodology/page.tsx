@@ -34,6 +34,7 @@ export const metadata: Metadata = {
   description:
     'How DhanRadar describes mutual fund behaviour — the label set, confidence bands, the factors considered, data sources, and the boundaries of what this platform is and is not. Educational content only, not investment advice.',
   openGraph: {
+    images: ['/opengraph-image.png'], // a page-level openGraph replaces the root default
     title:       'How DhanRadar Works — Methodology',
     description: 'How DhanRadar describes mutual fund behaviour — the label set, confidence bands, the factors considered, data sources, and the boundaries of what this platform is and is not.',
     type:        'website',

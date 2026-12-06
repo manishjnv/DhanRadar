@@ -139,3 +139,40 @@ export function buildFundJsonLd(fund: FundHead, isin: string): Record<string, un
     additionalProperty,
   };
 }
+
+/** BreadcrumbList for a fund page: Home > Mutual funds > this fund (PENDING_TASKS 2.2). */
+export function buildFundBreadcrumbJsonLd(fund: FundHead, isin: string): Record<string, unknown> {
+  const crumbs: Array<[string, string]> = [
+    ['Home', `${SITE_URL}/`],
+    ['Mutual funds', `${SITE_URL}/mf/explore`],
+    [fundDisplayTitle(fund), `${SITE_URL}/mf/fund/${isin}`],
+  ];
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: crumbs.map(([name, item], i) => ({ '@type': 'ListItem', position: i + 1, name, item })),
+  };
+}
+
+/** Organization + WebSite for the home page (PENDING_TASKS 2.2). Facts only. */
+export const SITE_JSON_LD: Record<string, unknown> = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'Organization',
+      '@id': `${SITE_URL}/#organization`,
+      name: 'DhanRadar',
+      url: SITE_URL,
+      logo: `${SITE_URL}/brand/logo-primary.svg`,
+      email: 'connect@dhanradar.com',
+    },
+    {
+      '@type': 'WebSite',
+      '@id': `${SITE_URL}/#website`,
+      name: 'DhanRadar',
+      url: SITE_URL,
+      inLanguage: 'en-IN',
+      publisher: { '@id': `${SITE_URL}/#organization` },
+    },
+  ],
+};

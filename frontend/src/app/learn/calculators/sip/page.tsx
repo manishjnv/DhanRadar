@@ -23,6 +23,7 @@ export const metadata: Metadata = {
   description:
     'A free, generic compounding calculator: see how a monthly amount and a one-time amount could grow over time at a return rate you choose. Illustrative math only — not a projection or investment advice.',
   openGraph: {
+    images: ['/opengraph-image.png'], // a page-level openGraph replaces the root default
     title: 'SIP & Compounding Calculator — DhanRadar',
     description:
       'See how a monthly amount and a one-time amount could grow over time at a return rate you choose. Illustrative math only — not investment advice.',
