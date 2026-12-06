@@ -125,3 +125,93 @@ async def test_nav_daily_fetch_never_clobbers_benchmark_index_with_null(
     assert by_isin[_ISIN_INDEX] == "nifty50", (
         f"benchmark_index failed to update from a real incoming value, got {by_isin[_ISIN_INDEX]!r}"
     )
+
+
+# ---------------------------------------------------------------------------
+# RCA 2026-12-06 — NAVAll.txt 8-field layout: the scheme name no longer states the
+# plan/option for many schemes, so name-derived columns must never be overwritten
+# with NULL (stored value wins; the feed only fills gaps).
+# ---------------------------------------------------------------------------
+
+_ISIN_BLANK = "INF000A0BLK1"
+_ISIN_GAP = "INF000A0GAP1"
+
+
+async def test_nav_daily_fetch_keeps_stored_name_derived_columns(
+    db_tables,
+    patch_redis,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sqlalchemy import insert, select
+
+    import dhanradar.market_data.amfi as _amfi_mod
+    from dhanradar.db import TaskSessionLocal
+    from dhanradar.models.mf import MfFund, MfNavHistory
+    from dhanradar.tasks.mf import _nav_daily_pipeline
+
+    async with TaskSessionLocal() as db:
+        await db.execute(
+            insert(MfFund),
+            [
+                {   # stored details are complete; the new file gives a bare name
+                    "isin": _ISIN_BLANK,
+                    "scheme_name": "Sample Corporate Bond Fund",
+                    "plan_type": "direct",
+                    "option_type": "idcw",
+                    "idcw_frequency": "quarterly",
+                    "fund_name_short": "Sample Corporate Bond Fund - Lock in",
+                    "is_segregated": True,
+                },
+                {   # stored details are missing; the new file states them
+                    "isin": _ISIN_GAP,
+                    "scheme_name": "Sample Flexi Cap Fund",
+                    "plan_type": None,
+                    "option_type": None,
+                },
+            ],
+        )
+        await db.commit()
+
+    # Parsed from real-shaped 8-field lines, so the parser fix is exercised too.
+    text = (
+        "Scheme Code;ISIN Div Payout/ ISIN Growth;ISIN Div Reinvestment;Scheme Name;"
+        "Plan;Option;Net Asset Value;Date\n"
+        f"900011;{_ISIN_BLANK};-;Sample Corporate Bond Fund;;;10.1065;04-Dec-2026\n"
+        f"900012;{_ISIN_GAP};-;Sample Flexi Cap Fund;Regular Plan;Growth Option;55.5;04-Dec-2026\n"
+    )
+    parsed = _amfi_mod.parse_navall_with_category(text)
+    assert len(parsed) == 2
+
+    async def _fake_fetch(*_args, **_kwargs):
+        return parsed
+
+    monkeypatch.setattr(_amfi_mod, "fetch_navall_rows_with_category", _fake_fetch)
+
+    result = await _nav_daily_pipeline()
+    assert "2 navs" in result
+
+    async with TaskSessionLocal() as db:
+        funds = {
+            f.isin: f
+            for f in (
+                await db.execute(select(MfFund).where(MfFund.isin.in_([_ISIN_BLANK, _ISIN_GAP])))
+            ).scalars()
+        }
+        n_nav = len(
+            (
+                await db.execute(
+                    select(MfNavHistory.isin).where(
+                        MfNavHistory.isin.in_([_ISIN_BLANK, _ISIN_GAP])
+                    )
+                )
+            ).all()
+        )
+
+    assert n_nav == 2  # the NAV itself is stored for both
+    kept = funds[_ISIN_BLANK]
+    assert (kept.plan_type, kept.option_type, kept.idcw_frequency) == ("direct", "idcw", "quarterly")
+    assert kept.fund_name_short == "Sample Corporate Bond Fund - Lock in"
+    assert kept.scheme_name == "Sample Corporate Bond Fund"
+    assert kept.is_segregated is True
+    filled = funds[_ISIN_GAP]
+    assert (filled.plan_type, filled.option_type) == ("regular", "growth")

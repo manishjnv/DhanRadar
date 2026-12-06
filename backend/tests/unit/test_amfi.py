@@ -516,3 +516,60 @@ class TestParseNavallWithCategory:
         )
         rows = parse_navall_with_category(feed)
         assert rows[0].category == "Equity Scheme - Value Fund"
+
+
+# ---------------------------------------------------------------------------
+# NAVAll.txt 8-field layout (AMFI, from 2026-08-19) — RCA 2026-12-06
+# Lines copied from the live file of 2026-12-04.
+# ---------------------------------------------------------------------------
+
+NAVALL_V2_FIXTURE = """\
+Scheme Code;ISIN Div Payout/ ISIN Growth;ISIN Div Reinvestment;Scheme Name;Plan;Option;Net Asset Value;Date
+
+Open Ended Schemes(Children’s Fund - Childrens' Fund)
+
+Axis Mutual Fund
+
+135762;INF846K01WO1;-;Axis Children's Fund;Direct Plan;Growth Option;31.6725;04-Dec-2026
+135765;INF846K01WP8;-;Axis Children's Fund;Direct Plan;IDCW Option;29.1761;04-Dec-2026
+135759;INF846K01WJ1;-;Axis Children's Fund;Regular Plan;Growth Option;27.5279;04-Dec-2026
+148632;INF846K01X89;INF846K01X97;Axis Innovation Fund;Direct Plan;IDCW Option;20.15;04-Dec-2026
+999999;INF846K01ZZ9;-;Axis No Plan Fund;;;N.A.;04-Dec-2026
+999998;INF846K01ZY2;-;Axis Legacy Fund;;;12.5;04-Dec-2026
+"""
+
+
+class TestParseNavallEightFieldLayout:
+    def test_eight_field_rows_are_parsed(self):
+        # The bug: this returned [] and no NAV was stored for 109 days.
+        rows = parse_navall_with_category(NAVALL_V2_FIXTURE)
+        assert len(rows) == 5  # 6 data lines, one N.A. NAV skipped; header skipped
+
+    def test_nav_and_date_come_from_the_last_two_columns(self):
+        row = parse_navall_with_category(NAVALL_V2_FIXTURE)[0]
+        assert row.amfi_code == "135762"
+        assert row.isin_growth == "INF846K01WO1"
+        assert row.isin_reinvest is None
+        assert row.nav == pytest.approx(31.6725)
+        assert row.nav_date == datetime.date(2026, 12, 4)
+
+    def test_name_is_rebuilt_with_plan_and_option(self):
+        rows = parse_navall_with_category(NAVALL_V2_FIXTURE)
+        assert rows[0].scheme_name == "Axis Children's Fund - Direct Plan - Growth Option"
+        assert rows[-1].scheme_name == "Axis Legacy Fund"  # blank plan/option add nothing
+
+    def test_plan_and_option_still_derive_from_the_name(self):
+        from dhanradar.mf.taxonomy import parse_plan_option
+
+        rows = parse_navall_with_category(NAVALL_V2_FIXTURE)
+        assert parse_plan_option(rows[0].scheme_name) == ("direct", "growth")
+        assert parse_plan_option(rows[1].scheme_name) == ("direct", "idcw")
+        assert parse_plan_option(rows[2].scheme_name) == ("regular", "growth")
+
+    def test_category_header_still_tracked(self):
+        rows = parse_navall_with_category(NAVALL_V2_FIXTURE)
+        assert rows[0].category == "Children’s Fund - Childrens' Fund"
+
+    def test_plain_parser_handles_both_layouts(self):
+        assert len(parse_navall(NAVALL_V2_FIXTURE)) == 5
+        assert len(parse_navall(NAVALL_FIXTURE)) == 3

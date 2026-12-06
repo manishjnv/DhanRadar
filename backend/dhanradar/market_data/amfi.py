@@ -3,7 +3,8 @@ DhanRadar — AMFI public NAV feed parser and async fetchers.
 
 Two public AMFI endpoints are supported:
 
-* NAVAll.txt  — daily snapshot of all schemes (6-field, ";" delimited).
+* NAVAll.txt  — daily snapshot of all schemes (";" delimited; 6 fields until
+  2026-08-18, 8 fields after — see ``_navall_fields``).
 * DownloadNAVHistoryReport_Po.aspx — historical NAV per scheme/date range
   (8-field, ";" delimited, different column order).
 
@@ -99,36 +100,69 @@ def _parse_date(raw: str) -> datetime.date | None:
 # Parsers
 # ---------------------------------------------------------------------------
 
-_NAVALL_FIELDS = 6
+_NAVALL_FIELDS = 6      # layout until 2026-08-18
+_NAVALL_FIELDS_V2 = 8   # layout from 2026-08-19: Plan and Option are their own columns
 _HISTORY_FIELDS = 8
 _SCHEME_CODE_HEADER = "scheme code"
 
 
+def _navall_fields(parts: list[str]) -> tuple[str, str, str] | None:
+    """Return ``(scheme_name, nav_raw, date_raw)`` for a NAVAll.txt data line, else None.
+
+    AMFI has shipped two layouts of this file:
+
+    * 6 fields (until 2026-08-18)::
+
+        Scheme Code;ISIN Growth;ISIN Reinvestment;Scheme Name;Net Asset Value;Date
+
+      where the scheme name carried the plan and option
+      ("… Fund - Direct Plan - Growth").
+
+    * 8 fields (from 2026-08-19)::
+
+        Scheme Code;ISIN Growth;ISIN Reinvestment;Scheme Name;Plan;Option;Net Asset Value;Date
+
+      where plan and option moved to their own columns.
+
+    For the 8-field layout the name is rebuilt as "name - plan - option", the shape of
+    the old layout, because every downstream derivation (plan_type, option_type,
+    idcw_frequency, short name) reads them from the scheme name.
+
+    RCA 2026-12-06: the parser accepted exactly 6 fields, so the 8-field file parsed to
+    zero rows and no NAV was stored for 109 days. Any other field count is a non-data
+    line (header, blank, AMC name, category header).
+    """
+    if len(parts) == _NAVALL_FIELDS:
+        return parts[3].strip(), parts[4], parts[5]
+    if len(parts) == _NAVALL_FIELDS_V2:
+        name = " - ".join(p for p in (parts[3].strip(), parts[4].strip(), parts[5].strip()) if p)
+        return name, parts[6], parts[7]
+    return None
+
+
 def parse_navall(text: str) -> list[NavRow]:
     """
-    Parse the DAILY AMFI feed (NAVAll.txt).
+    Parse the DAILY AMFI feed (NAVAll.txt), 6-field or 8-field layout
+    (see ``_navall_fields``).
 
-    Expected format — 6 fields, ";" delimiter::
-
-        Scheme Code;ISIN Div Payout/ ISIN Growth;ISIN Div Reinvestment;
-        Scheme Name;Net Asset Value;Date
-
-    Lines that do not split into exactly 6 fields are silently skipped
-    (header line, blank lines, AMC-name lines, category-header lines).
+    Lines with any other field count are silently skipped (blank lines,
+    AMC-name lines, category-header lines), as is the column-header row.
     Rows with unparseable NAV or date are also skipped.
     """
     rows: list[NavRow] = []
     for line in text.splitlines():
         parts = line.split(";")
-        if len(parts) != _NAVALL_FIELDS:
+        fields = _navall_fields(parts)
+        if fields is None:
             continue
-        # Skip the header row even if it accidentally splits into 6 fields.
+        # Skip the column-header row (it has the same field count as a data row).
         if parts[0].strip().lower() == _SCHEME_CODE_HEADER:
             continue
-        nav = _parse_nav(parts[4])
+        scheme_name, nav_raw, date_raw = fields
+        nav = _parse_nav(nav_raw)
         if nav is None:
             continue
-        nav_date = _parse_date(parts[5])
+        nav_date = _parse_date(date_raw)
         if nav_date is None:
             continue
         rows.append(
@@ -136,7 +170,7 @@ def parse_navall(text: str) -> list[NavRow]:
                 amfi_code=parts[0].strip(),
                 isin_growth=_isin_or_none(parts[1]),
                 isin_reinvest=_isin_or_none(parts[2]),
-                scheme_name=parts[3].strip(),
+                scheme_name=scheme_name,
                 nav=nav,
                 nav_date=nav_date,
             )
@@ -166,7 +200,8 @@ def parse_navall_with_category(text: str) -> list[NavRow]:
     current_category: str | None = None
     for line in text.splitlines():
         parts = line.split(";")
-        if len(parts) != _NAVALL_FIELDS:
+        fields = _navall_fields(parts)
+        if fields is None:
             # Non-data line — check whether it is a scheme-type SECTION header.
             # ONLY the structured section headers carry the category: their text
             # before "(" ends with "Schemes" — e.g.
@@ -191,10 +226,11 @@ def parse_navall_with_category(text: str) -> list[NavRow]:
         # Skip the column-header row.
         if parts[0].strip().lower() == _SCHEME_CODE_HEADER:
             continue
-        nav = _parse_nav(parts[4])
+        scheme_name, nav_raw, date_raw = fields
+        nav = _parse_nav(nav_raw)
         if nav is None:
             continue
-        nav_date = _parse_date(parts[5])
+        nav_date = _parse_date(date_raw)
         if nav_date is None:
             continue
         rows.append(
@@ -202,7 +238,7 @@ def parse_navall_with_category(text: str) -> list[NavRow]:
                 amfi_code=parts[0].strip(),
                 isin_growth=_isin_or_none(parts[1]),
                 isin_reinvest=_isin_or_none(parts[2]),
-                scheme_name=parts[3].strip(),
+                scheme_name=scheme_name,
                 nav=nav,
                 nav_date=nav_date,
                 category=current_category,
