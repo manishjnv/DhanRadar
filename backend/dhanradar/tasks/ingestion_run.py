@@ -111,6 +111,83 @@ async def _append_source_health(source: str, *, reachable: bool, last_error: str
         )
         db.add(row)
         await db.commit()
+    if not reachable:
+        await _alert_stale_source(source, prev_failures + 1, last_error)
+
+
+# First alert after this many failures in a row, then one reminder every _ALERT_REPEAT failures.
+_ALERT_AFTER = 3
+_ALERT_REPEAT = 30
+
+
+def _should_alert(failures: int) -> bool:
+    return failures == _ALERT_AFTER or (failures > _ALERT_AFTER and failures % _ALERT_REPEAT == 0)
+
+
+async def _alert_stale_source(source: str, failures: int, last_error: str | None) -> None:
+    """Email the operator when a source keeps failing (RCA 2026-12-06: amfi_nav failed 109
+    times and nobody was told). Never raises: an alert must not fail the ingestion task."""
+    if not _should_alert(failures):
+        return
+    try:
+        from html import escape
+
+        from dhanradar.config import settings
+        from dhanradar.notifications.channels import send_transactional_email
+
+        text = (
+            f"Data source '{source}' failed {failures} times in a row.\n"
+            f"Last error: {last_error or 'not recorded'}\n"
+            "Check Admin > Ops > Sources and docs/rca/README.md."
+        )
+        await send_transactional_email(
+            to=settings.SUPPORT_EMAIL,
+            subject=f"[DhanRadar] Data source failing: {source} ({failures} in a row)",
+            text=text,
+            html="<p>" + escape(text).replace("\n", "<br>") + "</p>",
+        )
+    except Exception:  # noqa: BLE001 — alerting is best-effort
+        logger.warning("stale-source alert failed for %s (suppressed)", source)
+
+
+# A run still 'running' after this long was killed (deploy, OOM, autoheal) and left no trace:
+# the Oct and Nov 2026 holdings fetches died this way and nobody knew (RCA 2026-12-06).
+_STUCK_AFTER_HOURS = 12
+
+
+async def _reap_stuck_runs() -> None:
+    """Close runs that never finished, record the source as failing, and email at once.
+    Called when any run opens, so a dead monthly job is found within a day. Never raises."""
+    try:
+        from sqlalchemy import func as _func
+        from sqlalchemy import text, update
+
+        async with TaskSessionLocal() as db:
+            # Atomic UPDATE..RETURNING: two tasks that start together cannot both claim a row.
+            rows = (
+                await db.execute(
+                    update(MfIngestionRun)
+                    .where(
+                        MfIngestionRun.status == "running",
+                        MfIngestionRun.started_at
+                        < _func.now() - text(f"interval '{_STUCK_AFTER_HOURS} hours'"),
+                    )
+                    .values(
+                        status="failed",
+                        finished_at=_func.now(),
+                        error_class="StuckRun",
+                        error_detail="never finished: the worker was killed during the run",
+                    )
+                    .returning(MfIngestionRun.source, MfIngestionRun.task_name)
+                )
+            ).all()
+            await db.commit()
+        for source, task_name in rows:
+            err = f"StuckRun: {task_name} never finished (worker killed)"
+            await _append_source_health(source, reachable=False, last_error=err)
+            await _alert_stale_source(source, _ALERT_AFTER, err)  # always email a dead run
+    except Exception:  # noqa: BLE001 — housekeeping must not fail the run that called it
+        logger.warning("stuck-run reaper failed (suppressed)")
 
 
 async def _finish_run(run_id: int, *, status: str, stats: RunStats, error: BaseException | None) -> None:
@@ -154,6 +231,7 @@ async def ingestion_run(task_name: str, source: str) -> AsyncIterator[tuple[int,
     unreachable, and the exception is re-raised. Either way exactly one START and one END
     write occur — no silent drops (§8.8, §20).
     """
+    await _reap_stuck_runs()
     async with TaskSessionLocal() as db:
         run = MfIngestionRun(task_name=task_name, source=source, status="running")
         db.add(run)
