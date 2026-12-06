@@ -126,8 +126,9 @@ _DETAIL_DATE_RE = re.compile(
 # means a future RBI table-layout change fails closed instead of silently
 # reading the wrong tenor's yield into "91-Day".
 _HEADER_ORDER_RE = re.compile(
-    r'class="head">T-Bill</td>\s*<td[^>]*class="head">91-Day</td>\s*'
-    r'<td[^>]*class="head">182-Day</td>\s*<td[^>]*class="head">364-Day</td>',
+    # \s* inside each cell: RBI began to pad the label ("T-Bill </td>") on 2026-12-02.
+    r'class="head">\s*T-Bill\s*</td>\s*<td[^>]*class="head">\s*91-Day\s*</td>\s*'
+    r'<td[^>]*class="head">\s*182-Day\s*</td>\s*<td[^>]*class="head">\s*364-Day\s*</td>',
     re.IGNORECASE,
 )
 
