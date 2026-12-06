@@ -133,8 +133,9 @@ def hindsight_vs_reality(p: pd.Series) -> dict:
         best_m = int(by_m.median().idxmax())
         picks = []
         for y in test:
-            # an outcome is known before January of y when entry month + h ends by December of y-1
-            past = tab[(tab["y"] * 12 + tab["m"] + h) <= y * 12 + 1]
+            # an outcome is known before January of y only when entry month + h ends by December
+            # of y-1 (month index y*12). January of y itself is NOT known yet (review 2026-12-06).
+            past = tab[(tab["y"] * 12 + tab["m"] + h) <= y * 12]
             m = int(past.groupby("m")["f"].median().idxmax())
             got = tab[(tab["y"] == y) & (tab["m"] == m)]["f"]
             if got.size:

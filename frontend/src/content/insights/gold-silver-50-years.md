@@ -9,7 +9,7 @@ Many people say that gold always goes up. This page checks that against 50 years
   "name": "callout",
   "tone": "takeaway",
   "title": "Key takeaways",
-  "body": "1. Gold grew a lot over 50 years, most of all in rupees.\n2. A large part of the rupee gain came from the rupee falling against the dollar.\n3. The ride was rough. Gold once fell 45% in rupees and took almost 7 years to come back.\n4. Some months rose more often than others, but the pattern is weak.\n5. The best month is easy to find afterwards. A rule that used only earlier years did no better than no timing.\n6. The range of what came next, in the past, was wide."
+  "body": "1. Gold grew a lot over 50 years, most of all in rupees.\n2. A large part of the rupee gain came from the rupee falling against the dollar.\n3. The ride was rough. Gold once fell 45% in rupees and took almost 7 years to come back.\n4. Some months rose more often than others, but the pattern is weak.\n5. The best month is easy to find afterwards. A rule that used only earlier years gave no steady edge over no timing.\n6. The range of what came next, in the past, was wide."
 }
 ```
 
@@ -103,7 +103,7 @@ Hindsight means looking back after you know what happened. We tested three ways 
 
 First, the best month found afterwards: August. Its middle result was +7.7%. Second, a realistic rule: each year, choose the month that did best in earlier years only. Its middle result was +3.1%. Third, no timing at all, any month: +4.2%.
 
-The realistic rule did worse than no timing. The "best month" kept changing as new years arrived.
+With a 6-month hold, the realistic rule did worse than no timing. With a 12-month hold it came out a little ahead (+11.8% against +9.8%). The result changes with the holding time, and the "best month" kept changing as new years arrived.
 
 **What this means for you:** a chart that shows the best month to enter was drawn after the fact. Nobody could know it at the time.
 
@@ -111,7 +111,7 @@ The realistic rule did worse than no timing. The "best month" kept changing as n
 {"name": "metal", "view": "hindsight"}
 ```
 
-*In one line: what looks easy afterwards gave no edge in real time.*
+*In one line: what looks easy afterwards gave no steady edge in real time.*
 
 ## Gold, inflation, interest rates and the dollar
 
