@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildFundMetadataText, buildFundJsonLd, FUND_NOT_FOUND_METADATA } from './fundMetadata';
+import { buildFundMetadataText, buildFundJsonLd, buildFundBreadcrumbJsonLd, SITE_JSON_LD, FUND_NOT_FOUND_METADATA } from './fundMetadata';
 import type { FundHead } from './types';
 
 function makeFund(overrides: Partial<FundHead> = {}): FundHead {
@@ -129,5 +129,19 @@ describe('buildFundJsonLd', () => {
     const props = jsonLd.additionalProperty as Array<{ name: string }>;
     expect(props.some((p) => p.name === 'NAV (INR)')).toBe(false);
     expect(props.some((p) => p.name === 'Category Rank')).toBe(false);
+  });
+});
+
+describe('SEO structured data (PENDING_TASKS 2.2)', () => {
+  it('breadcrumb runs Home > Mutual funds > fund, with absolute URLs', () => {
+    const ld = buildFundBreadcrumbJsonLd(makeFund(), 'INF000X01234') as { itemListElement: Array<{ position: number; name: string; item: string }> };
+    expect(ld.itemListElement.map((c) => c.position)).toEqual([1, 2, 3]);
+    expect(ld.itemListElement[0].name).toBe('Home');
+    expect(ld.itemListElement[2].item).toMatch(/^https:\/\/.+\/mf\/fund\/INF000X01234$/);
+  });
+
+  it('site JSON-LD carries no score and no advisory verb', () => {
+    const text = JSON.stringify(SITE_JSON_LD).toLowerCase();
+    for (const verb of 'buy sell hold recommend'.split(' ')) expect(text).not.toContain(verb);
   });
 });

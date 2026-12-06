@@ -28,6 +28,7 @@ export const metadata: Metadata = {
   description:
     'Key income-tax dates for the current financial year: ITR filing deadlines, ELSS lock-in reminders, advance tax dates, and more. Educational content only.',
   openGraph: {
+    images: ['/opengraph-image.png'], // a page-level openGraph replaces the root default
     title:       'FY Tax Calendar & Key Deadlines — DhanRadar Tax Education',
     description: 'Key income-tax dates for the current financial year.',
     type:        'website',

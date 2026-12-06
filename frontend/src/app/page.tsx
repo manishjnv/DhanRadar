@@ -34,6 +34,7 @@ import { Card, CardBody, CardFooter } from '@/components/ui/Card';
 import { LabelChip } from '@/components/ui/LabelChip';
 import { SiteHeader } from '@/components/site/SiteHeader';
 import { SiteFooter } from '@/components/site/SiteFooter';
+import { SITE_JSON_LD } from '@/features/mf/fundMetadata';
 
 // ---------------------------------------------------------------------------
 // SEO metadata
@@ -377,6 +378,12 @@ function Faq() {
 export default function HomePage() {
   return (
     <div className="min-h-screen bg-bg">
+      {/* JSON-LD — Organization + WebSite, facts only. */}
+      <script
+        type="application/ld+json"
+        // eslint-disable-next-line react/no-danger
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(SITE_JSON_LD) }}
+      />
       <SiteHeader />
       <main>
         <Hero />

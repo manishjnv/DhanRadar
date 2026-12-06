@@ -29,6 +29,7 @@ export const metadata: Metadata = {
   description:
     'Plain-language guides on Indian income-tax rules, ELSS, capital gains, and key FY deadlines. Educational content only — not investment advice.',
   openGraph: {
+    images: ['/opengraph-image.png'], // a page-level openGraph replaces the root default
     title:       'Tax Education — DhanRadar',
     description: 'Plain-language guides on Indian income-tax rules, ELSS, capital gains, and key FY deadlines.',
     type:        'website',

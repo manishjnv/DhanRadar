@@ -30,7 +30,12 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
   const sitemaps = Array.from({ length: count }, (_, id) => `${SITE_URL}/sitemap/${id}.xml`);
 
   return {
-    rules: { userAgent: '*', allow: '/' },
+    rules: {
+      userAgent: '*',
+      allow: '/',
+      // Private or per-user surfaces: nothing useful for a crawler (PENDING_TASKS 2.6).
+      disallow: ['/admin', '/api/', '/login', '/signup', '/account', '/settings', '/onboarding', '/signal', '/mf/report', '/mf/invest', '/mf/upload'],
+    },
     sitemap: sitemaps,
   };
 }

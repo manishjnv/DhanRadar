@@ -41,6 +41,7 @@ export async function generateMetadata({
     title:       `${article.title} — DhanRadar Tax Education`,
     description: article.summary,
     openGraph: {
+      images: ['/opengraph-image.png'], // a page-level openGraph replaces the root default
       title:       `${article.title} — DhanRadar Tax Education`,
       description: article.summary,
       type:        'article',

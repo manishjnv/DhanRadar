@@ -14,6 +14,24 @@ const nextConfig = {
   redirects: async () => [
     { source: "/dashboard", destination: "/mf/portfolio", permanent: true },
   ],
+
+  // B114 — baseline security headers on every response. Cloudflare sets none of
+  // these (checked on the live site 2026-12-06). The site has no page meant to be
+  // embedded elsewhere, so framing is limited to our own origin.
+  // ponytail: no script/style CSP yet — it needs a nonce pass over inline
+  // scripts (JSON-LD, Next bootstrap); add when there is a concrete need.
+  headers: async () => [
+    {
+      source: "/:path*",
+      headers: [
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        { key: "X-Frame-Options", value: "SAMEORIGIN" },
+        { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+        { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+      ],
+    },
+  ],
 };
 
 module.exports = nextConfig;

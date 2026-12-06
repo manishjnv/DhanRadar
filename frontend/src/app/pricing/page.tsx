@@ -36,6 +36,7 @@ export const metadata: Metadata = {
   description:
     'Start free — upload your CAS and get every fund labelled in about a minute. Founding Access is free until launch. Educational mutual-fund analytics, never investment advice.',
   openGraph: {
+    images: ['/opengraph-image.png'], // a page-level openGraph replaces the root default
     title: 'Pricing — DhanRadar',
     description:
       'Start free — upload your CAS and get every fund labelled in about a minute. Founding Access is free until launch. Educational mutual-fund analytics, never investment advice.',
