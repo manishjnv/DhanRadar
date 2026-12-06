@@ -42,6 +42,10 @@ export default function InsightPage({ params }: { params: { slug: string } }) {
   const meta = find(params.slug);
   if (!meta) notFound();
   const article = parseArticle(loadInsightMarkdown(meta.slug));
+  // Question cards on the page are also given to search engines (same text, nothing extra).
+  const faq = [...article.intro, ...article.sections.flatMap((x) => x.blocks)].flatMap((b) =>
+    b.kind === 'embed' && b.embed.name === 'qa-cards' ? [...b.embed.items] : [],
+  );
   return (
     <MaybeShell maxWidth="full">
       <script
@@ -49,6 +53,23 @@ export default function InsightPage({ params }: { params: { slug: string } }) {
         // eslint-disable-next-line react/no-danger
         dangerouslySetInnerHTML={{ __html: JSON.stringify(buildArticleJsonLd(meta)) }}
       />
+      {faq.length > 0 && (
+        <script
+          type="application/ld+json"
+          // eslint-disable-next-line react/no-danger
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              '@context': 'https://schema.org',
+              '@type': 'FAQPage',
+              mainEntity: faq.map((i) => ({
+                '@type': 'Question',
+                name: i.q,
+                acceptedAnswer: { '@type': 'Answer', text: i.a },
+              })),
+            }),
+          }}
+        />
+      )}
       <ArticleView meta={meta} article={article} />
     </MaybeShell>
   );

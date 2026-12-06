@@ -5,6 +5,7 @@ import { Chart } from './Chart';
 import { DataTable } from './DataTable';
 import { Callout } from './Callout';
 import { QaCards } from './QaCards';
+import { MetalBlock } from './MetalBlocks';
 
 export function EmbedRenderer({
   embed,
@@ -14,6 +15,8 @@ export function EmbedRenderer({
   calculator?: (slug: string) => React.ReactNode;
 }) {
   switch (embed.name) {
+    case 'metal':
+      return <MetalBlock view={embed.view} />;
     case 'stat-cards':
       return <StatCards embed={embed} />;
     case 'chart':

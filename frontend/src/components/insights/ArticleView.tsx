@@ -11,7 +11,7 @@ import { EmbedRenderer } from './blocks/EmbedRenderer';
 const fmt = (iso: string) =>
   new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 
-const WIDE = new Set(['calculator', 'data-table', 'qa-cards']);
+const WIDE = new Set(['calculator', 'data-table', 'qa-cards', 'metal']);
 
 function renderBlocks(blocks: readonly Block[]): React.ReactNode {
   const out: React.ReactNode[] = [];
