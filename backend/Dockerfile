@@ -1,4 +1,6 @@
-FROM python:3.12-slim
+# Debian release named on purpose: the floating `3.12-slim` tag moved to Debian 13 and
+# broke the build (RCA 2026-12-06). Change the release here, in a PR, never by surprise.
+FROM python:3.12-slim-trixie
 
 # Create non-root user
 RUN groupadd --gid 1001 appgroup && \
@@ -7,8 +9,9 @@ RUN groupadd --gid 1001 appgroup && \
 WORKDIR /app
 
 # Install dependencies as root (into system site-packages) before switching user
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# constraints.txt is the lock file: exact versions for every package (see its header).
+COPY requirements.txt constraints.txt ./
+RUN pip install --no-cache-dir -r requirements.txt -c constraints.txt
 
 # Copy application source + migration tooling.
 # alembic.ini + alembic/ are required for `alembic upgrade head` to work
