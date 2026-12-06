@@ -91,7 +91,15 @@ export interface CalculatorEmbed {
   slug: string;
 }
 
+/** Gold and silver explorer blocks. All read one static data file; no input from content. */
+export const METAL_VIEWS = ['chooser', 'now', 'calculator', 'below-peak', 'months', 'hindsight', 'range'] as const;
+export interface MetalEmbed {
+  name: 'metal';
+  view: (typeof METAL_VIEWS)[number];
+}
+
 export type Embed =
+  | MetalEmbed
   | StatCardsEmbed
   | ChartEmbed
   | DataTableEmbed
@@ -106,6 +114,7 @@ export const EMBED_NAMES = [
   'callout',
   'qa-cards',
   'calculator',
+  'metal',
 ] as const satisfies readonly Embed['name'][];
 
 /** One piece of an article body, in reading order. */

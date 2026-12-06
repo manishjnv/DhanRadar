@@ -1,4 +1,4 @@
-import { EMBED_NAMES, type ArticleSection, type Block, type Embed, type ParsedArticle } from './types';
+import { EMBED_NAMES, METAL_VIEWS, type ArticleSection, type Block, type Embed, type ParsedArticle } from './types';
 
 export function slugifyHeading(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
@@ -54,6 +54,9 @@ export function parseEmbed(json: string): Embed {
       }
       break;
     }
+    case 'metal':
+      need((METAL_VIEWS as readonly string[]).includes(raw.view as string), name, 'view', 'must be a known view');
+      break;
     case 'data-table': {
       sourced();
       need(isStr(raw.title), name, 'title', 'must be a string');
