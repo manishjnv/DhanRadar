@@ -48,11 +48,14 @@ send_failure_alert() {
   subject="[DhanRadar] auto-deploy FAILED ${n}x (main@${sha:0:7})"
   text="deploy.sh failed ${n} consecutive polls deploying main@${sha:0:7} (rc=${rc}); the backend is NOT advancing. Logs on KVM4: /var/log/dhanradar-autodeploy.log + /var/log/dhanradar-manual-deploy.log"
   if [ -n "$brevo_key" ] && [ -n "$to" ]; then
-    if curl -fsS -m 15 -X POST https://api.brevo.com/v3/smtp/email \
+    # -4: Brevo's authorised-IP list holds this box's IPv4 only. The host prefers IPv6, and
+    # Brevo then answers 401 "unrecognised IP address" (RCA 2026-12-06: the alert for 14 failed
+    # deploys never arrived). The app containers already reach Brevo over IPv4.
+    if curl -4 -fsS -m 15 -X POST https://api.brevo.com/v3/smtp/email \
         -H "api-key: ${brevo_key}" -H "accept: application/json" -H "content-type: application/json" \
         -d "{\"sender\":{\"name\":\"DhanRadar\",\"email\":\"connect@dhanradar.com\"},\"to\":[{\"email\":\"${to}\"}],\"subject\":\"${subject}\",\"textContent\":\"${text}\"}" \
-        >/dev/null 2>>"$LOG"; then log "alert email sent via Brevo (${n}x failures)"; else log "alert email send FAILED (Brevo)"; fi
-    return 0
+        >/dev/null 2>>"$LOG"; then log "alert email sent via Brevo (${n}x failures)"; return 0; fi
+    log "alert email send FAILED (Brevo) — trying Resend"   # fall through: an alert must not die with one provider
   fi
   if [ -z "$resend_key" ] || [ -z "$to" ]; then log "alert skipped — no email provider key/ALERT_EMAIL unset in .env"; return 0; fi
   if curl -fsS -m 15 -X POST https://api.resend.com/emails \
