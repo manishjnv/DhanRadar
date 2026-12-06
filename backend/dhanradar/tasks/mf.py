@@ -1820,14 +1820,37 @@ async def _nav_daily_pipeline_body(stats) -> str:
                     index_elements=["isin"],
                     set_={
                         "amfi_code": insert(MfFund).excluded.amfi_code,
-                        "scheme_name": insert(MfFund).excluded.scheme_name,
                         "category": insert(MfFund).excluded.category,
-                        "sebi_category": insert(MfFund).excluded.sebi_category,
-                        "plan_type": insert(MfFund).excluded.plan_type,
-                        "option_type": insert(MfFund).excluded.option_type,
-                        "fund_name_short": insert(MfFund).excluded.fund_name_short,
-                        "idcw_frequency": insert(MfFund).excluded.idcw_frequency,
-                        "is_segregated": insert(MfFund).excluded.is_segregated,
+                        # Name-derived columns: the STORED value wins; this feed only
+                        # fills a gap (and sets every column on a NEW fund via INSERT).
+                        # Since 2026-08-19 NAVAll.txt carries the plan and option in
+                        # their own columns and leaves them BLANK for ~2,700 schemes,
+                        # so the scheme name no longer states them. Checked on the live
+                        # file (RCA 2026-12-06): "incoming wins" would have set
+                        # plan_type to NULL on ~3,300 funds, option_type on ~4,200 and
+                        # idcw_frequency on ~1,200 in one night. Renames and
+                        # re-categorisation stay with mf_scheme_master_refresh.
+                        "scheme_name": func.coalesce(
+                            MfFund.scheme_name, insert(MfFund).excluded.scheme_name
+                        ),
+                        "sebi_category": func.coalesce(
+                            MfFund.sebi_category, insert(MfFund).excluded.sebi_category
+                        ),
+                        "plan_type": func.coalesce(
+                            MfFund.plan_type, insert(MfFund).excluded.plan_type
+                        ),
+                        "option_type": func.coalesce(
+                            MfFund.option_type, insert(MfFund).excluded.option_type
+                        ),
+                        "fund_name_short": func.coalesce(
+                            MfFund.fund_name_short, insert(MfFund).excluded.fund_name_short
+                        ),
+                        "idcw_frequency": func.coalesce(
+                            MfFund.idcw_frequency, insert(MfFund).excluded.idcw_frequency
+                        ),
+                        # A segregated flag is never cleared by a name that lost the marker.
+                        "is_segregated": MfFund.is_segregated.is_(True)
+                        | insert(MfFund).excluded.is_segregated.is_(True),
                         # Never overwrite a real benchmark_index with NULL: this feed only
                         # derives a non-null value for index funds matched against
                         # BENCHMARK_REGISTRY (see _navrows_to_fund_upserts docstring) — every
