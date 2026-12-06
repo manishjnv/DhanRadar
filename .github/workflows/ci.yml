@@ -112,14 +112,64 @@ jobs:
         if: steps.filter.outputs.run == 'true'
         run: |
           python -m pip install --upgrade pip
-          pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+          pip install -r backend/requirements.txt -r backend/requirements-dev.txt -c backend/constraints.txt
       - name: pytest
         if: steps.filter.outputs.run == 'true'
         working-directory: backend
         run: python -m pytest -q
+      # Start-up check (RCA 2026-12-06): the test suite never starts Sentry (no DSN),
+      # so an SDK that rejected our init options passed CI and crashed production.
+      # Import the app and the Celery app the way production does, with Sentry ON.
+      # The DSN is a dummy on a reserved domain; nothing is sent.
+      - name: Start-up check (app + workers, Sentry on)
+        if: steps.filter.outputs.run == 'true'
+        working-directory: backend
+        env:
+          SENTRY_DSN: https://public@o0.ingest.example.invalid/1
+        run: python -c "import dhanradar.main, dhanradar.celery_app; print('start-up OK')"
       - name: No backend changes
         if: steps.filter.outputs.run != 'true'
         run: echo "No backend/infra changes — backend tests skipped; job green."
+
+  # ---------------------------------------------------------------------------
+  # Backend image (RCA 2026-12-06) — build the REAL Docker image and start the app
+  # in it. The pytest job installs into a runner venv, so a broken Dockerfile or a
+  # system-library gap (libatomic for the Playwright driver) showed only on deploy.
+  # Not in the poller's required checks: it protects the merge, the server-side
+  # start test in scripts/deploy.sh protects the deploy.
+  # ---------------------------------------------------------------------------
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            run:
+              - 'backend/Dockerfile'
+              - 'backend/requirements.txt'
+              - 'backend/constraints.txt'
+              - '.github/workflows/ci.yml'
+      - name: Build backend image
+        if: steps.filter.outputs.run == 'true'
+        run: docker build -t dhanradar-backend-ci backend
+      - name: Start the app and the browser inside the image
+        if: steps.filter.outputs.run == 'true'
+        run: |
+          docker run --rm \
+            -e POSTGRES_PASSWORD=ci -e RAZORPAY_KEY_ID=rzp_test_ci \
+            -e RAZORPAY_KEY_SECRET=ci_secret -e RAZORPAY_WEBHOOK_SECRET=ci_webhook_secret \
+            -e SENTRY_DSN=https://public@o0.ingest.example.invalid/1 \
+            dhanradar-backend-ci python -c "
+          import dhanradar.main, dhanradar.celery_app
+          from playwright.sync_api import sync_playwright
+          with sync_playwright() as p:
+              b = p.chromium.launch(); print('chromium', b.version); b.close()
+          print('image start-up OK')"
+      - name: No image-relevant changes
+        if: steps.filter.outputs.run != 'true'
+        run: echo "No Dockerfile/requirements changes — image build skipped; job green."
 
   # ---------------------------------------------------------------------------
   # Migrations (B40) — exercise the REAL Alembic chain on the TimescaleDB image,
@@ -180,7 +230,7 @@ jobs:
         if: steps.filter.outputs.run == 'true'
         run: |
           python -m pip install --upgrade pip
-          pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+          pip install -r backend/requirements.txt -r backend/requirements-dev.txt -c backend/constraints.txt
       - name: Init schemas + extensions (01_init.sql, verbatim)
         if: steps.filter.outputs.run == 'true'
         run: |

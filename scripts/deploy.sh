@@ -105,6 +105,95 @@ wait_healthy() {
 }
 
 # -----------------------------------------------------------------------------
+# Deploy safety (RCA 2026-12-06: a rebuild pulled a broken dependency, the API
+# crash-looped, and no previous image was left to go back to).
+#   1. keep_previous_images — before the build, tag the image each RUNNING app
+#      container uses as :previous.
+#   2. start_test — after the build, import the app and the Celery app on the new
+#      images in throwaway containers. A failure aborts BEFORE anything is
+#      recreated, so the running stack is unchanged.
+#   3. rollback_app — when a recreated service does not become healthy, put the
+#      :previous images back, and remember the bad commit so the every-minute
+#      poller does not redeploy it in a loop.
+# -----------------------------------------------------------------------------
+APP_SERVICES=(
+    dhanradar-fastapi dhanradar-nextjs
+    dhanradar-celery-batch dhanradar-celery-mood
+    dhanradar-celery-misc  dhanradar-celery-beat
+)
+ROLLED_BACK_MARKER="${DHANRADAR_STATE_DIR:-/var/lib/dhanradar}/rolled-back-sha"
+
+# Compose names a built image <project>-<service>; the project is `dhanradar`.
+image_of() { echo "dhanradar-$1"; }
+
+keep_previous_images() {
+    local svc cid img_id
+    for svc in "${APP_SERVICES[@]}"; do
+        cid=$($COMPOSE ps -q "${svc}" 2>/dev/null | head -1 || true)
+        [[ -n "${cid}" ]] || continue
+        # The image of the RUNNING container, not `:latest`: after a failed deploy
+        # `:latest` is the bad build, and that must never become the rollback target.
+        img_id=$(docker inspect --format '{{.Image}}' "${cid}" 2>/dev/null || true)
+        [[ -n "${img_id}" ]] || continue
+        docker tag "${img_id}" "$(image_of "${svc}"):previous" \
+            || warn "Could not tag the running image of ${svc} as :previous (no rollback for it)."
+    done
+    info "Running images kept as :previous."
+}
+
+refuse_rolled_back_commit() {
+    local head bad
+    head=$(git rev-parse HEAD 2>/dev/null || echo "unknown")
+    bad=$(cat "${ROLLED_BACK_MARKER}" 2>/dev/null || true)
+    if [[ -n "${bad}" && "${bad}" == "${head}" && "${DEPLOY_FORCE:-0}" != "1" ]]; then
+        abort "Commit ${head:0:7} was rolled back by an earlier deploy (unhealthy). Not deploying it again. Merge a fix, or re-run with DEPLOY_FORCE=1."
+    fi
+}
+
+start_test() {
+    info "Start test on the new images (running containers are not touched)…"
+    # </dev/null: `compose run` must not swallow the caller's stdin (ssh / cron).
+    $COMPOSE run --rm --no-deps -T dhanradar-fastapi \
+        python -c "import dhanradar.main" </dev/null \
+        || abort "Start test FAILED: the API does not start on the new image. Nothing was recreated; the running stack is unchanged."
+    # All four Celery services build from the same backend image; importing the
+    # Celery app imports every task module.
+    $COMPOSE run --rm --no-deps -T dhanradar-celery-batch \
+        python -c "import dhanradar.celery_app" </dev/null \
+        || abort "Start test FAILED: the Celery app does not start on the new image. Nothing was recreated; the running stack is unchanged."
+    info "Start test passed."
+}
+
+# rollback_app <service>… — restore the :previous image of each named service.
+rollback_app() {
+    warn "Service did not become healthy — rolling back: $*"
+    local svc img restored=()
+    for svc in "$@"; do
+        img=$(image_of "${svc}")
+        if docker image inspect "${img}:previous" &>/dev/null; then
+            docker tag "${img}:previous" "${img}:latest" && restored+=("${svc}")
+        else
+            warn "No :previous image for ${svc} — it stays on the new image."
+        fi
+    done
+    if (( ${#restored[@]} > 0 )); then
+        $COMPOSE up -d --no-build --no-deps "${restored[@]}" \
+            || warn "Rollback 'up' failed. Check: $COMPOSE ps"
+        for svc in "${restored[@]}"; do
+            case "${svc}" in
+                dhanradar-fastapi|dhanradar-nextjs)
+                    ( wait_healthy "${svc}" "${APP_TIMEOUT}" ) \
+                        || warn "${svc} is NOT healthy on the previous image either. Check: $COMPOSE logs ${svc}" ;;
+            esac
+        done
+    fi
+    mkdir -p "$(dirname "${ROLLED_BACK_MARKER}")" 2>/dev/null || true
+    git rev-parse HEAD > "${ROLLED_BACK_MARKER}" 2>/dev/null \
+        || warn "Could not write ${ROLLED_BACK_MARKER} — the poller may retry this commit."
+    abort "Deploy ROLLED BACK to the previous images (${restored[*]:-none restored}). Migrations are additive and stay applied. Check logs: $COMPOSE logs $1"
+}
+
+# -----------------------------------------------------------------------------
 # Preflight checks (run before deploy and rollback)
 # -----------------------------------------------------------------------------
 preflight() {
@@ -176,10 +265,13 @@ cmd_status() {
 # -----------------------------------------------------------------------------
 cmd_deploy() {
     preflight
+    refuse_rolled_back_commit
 
-    # 1. Build images
+    # 1. Build images (keep the running ones first, start-test the new ones after)
+    keep_previous_images
     info "Building images…"
     $COMPOSE build
+    start_test
 
     # 2. Bring up the data tier
     info "Starting data tier (postgres + redis)…"
@@ -250,11 +342,15 @@ If a fresh database is truly expected, re-run with DHANRADAR_ALLOW_FRESH_DB=1."
     #    DEPLOY_INFRA=1 is set explicitly (tunnel/db config actually changed).
     info "Starting app services (fastapi)…"
     $COMPOSE up -d --no-deps dhanradar-fastapi
-    wait_healthy dhanradar-fastapi "${APP_TIMEOUT}"
+    # Subshell: wait_healthy ends with `exit 1` on timeout; here that must lead to
+    # the rollback, not straight out of the script.
+    ( wait_healthy dhanradar-fastapi "${APP_TIMEOUT}" ) \
+        || rollback_app dhanradar-fastapi
 
     info "Starting app services (nextjs)…"
     $COMPOSE up -d --no-deps dhanradar-nextjs
-    wait_healthy dhanradar-nextjs "${APP_TIMEOUT}"
+    ( wait_healthy dhanradar-nextjs "${APP_TIMEOUT}" ) \
+        || rollback_app dhanradar-nextjs dhanradar-fastapi
 
     info "Starting Celery workers + beat…"
     $COMPOSE up -d --no-deps \
@@ -377,6 +473,11 @@ Env vars:
   DEPLOY_INFRA=1      Also recreate postgres/redis/cloudflared/autoheal if
                       their resolved config changed (tunnel/db config edits).
   DHANRADAR_ALLOW_FRESH_DB=1   Allow migrating a DB with no alembic_version table.
+  DEPLOY_FORCE=1      Deploy a commit that an earlier deploy rolled back.
+
+Deploy safety: the running images are kept as :previous, the new images are
+start-tested before any container is recreated, and an unhealthy API or web
+container is rolled back to :previous automatically.
 
 See docs/ops/deploy-runbook.md for the full runbook.
 EOF
