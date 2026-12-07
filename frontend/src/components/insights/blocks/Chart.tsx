@@ -6,7 +6,10 @@ import { cn } from '@/lib/cn';
 import { useWidth } from './useWidth';
 import type { ChartEmbed } from '@/features/articles/types';
 
-const PALETTE = ['#1E5EFF', '#00B386', '#F5A623', '#00C2FF'] as const;
+// Brand colours by token class, never by colour code.
+const STROKE = ['stroke-royal', 'stroke-emerald', 'stroke-amber', 'stroke-cyan'] as const;
+const FILL = ['fill-royal', 'fill-emerald', 'fill-amber', 'fill-cyan'] as const;
+const BG = ['bg-royal', 'bg-emerald', 'bg-amber', 'bg-cyan'] as const;
 const DASH = ['', '6 4', '2 3', '8 3 2 3'] as const;
 
 const H = 300;
@@ -76,7 +79,7 @@ export function Chart({ embed }: { embed: ChartEmbed }) {
                 y1="4"
                 x2="22"
                 y2="4"
-                stroke={PALETTE[i % 4]}
+                className={STROKE[i % 4]}
                 strokeWidth="3"
                 strokeDasharray={DASH[i % 4]}
               />
@@ -93,7 +96,7 @@ export function Chart({ embed }: { embed: ChartEmbed }) {
               <tr className="border-b border-line-strong text-left">
                 <th
                   scope="col"
-                  className="sticky left-0 bg-surface-2 px-3 py-2.5 font-mono text-caption font-semibold uppercase tracking-[0.06em] text-ink-muted"
+                  className="sticky left-0 bg-surface-2 px-3 py-2.5 font-mono text-caption font-semibold uppercase text-ink-muted"
                 >
                   {embed.xLabel}
                 </th>
@@ -101,7 +104,7 @@ export function Chart({ embed }: { embed: ChartEmbed }) {
                   <th
                     key={s.label}
                     scope="col"
-                    className="bg-surface-2 px-3 py-2.5 text-right font-mono text-caption font-semibold uppercase tracking-[0.06em] text-ink-muted"
+                    className="bg-surface-2 px-3 py-2.5 text-right font-mono text-caption font-semibold uppercase text-ink-muted"
                   >
                     {s.label}
                   </th>
@@ -172,7 +175,7 @@ export function Chart({ embed }: { embed: ChartEmbed }) {
 
             {kind === 'line'
               ? series.map((s, si) => (
-                  <g key={s.label} stroke={PALETTE[si % 4]} fill={PALETTE[si % 4]}>
+                  <g key={s.label} className={`${STROKE[si % 4]} ${FILL[si % 4]}`}>
                     <polyline
                       points={s.values.map((v, i) => `${cx(i)},${sy(v)}`).join(' ')}
                       fill="none"
@@ -195,7 +198,7 @@ export function Chart({ embed }: { embed: ChartEmbed }) {
                         y={y0}
                         width={Math.max(barW - 2, 1)}
                         height={Math.abs(sy(v) - sy(0))}
-                        fill={PALETTE[si % 4]}
+                        className={FILL[si % 4]}
                       />
                     );
                   }),
@@ -232,7 +235,7 @@ export function Chart({ embed }: { embed: ChartEmbed }) {
               <div className="font-semibold">{x[active]}</div>
               {series.map((s, si) => (
                 <div key={s.label} className="flex items-center gap-1.5 whitespace-nowrap">
-                  <span aria-hidden="true" className="inline-block h-2 w-2 rounded-full" style={{ background: PALETTE[si % 4] }} />
+                  <span aria-hidden="true" className={`inline-block h-2 w-2 rounded-full ${BG[si % 4]}`} />
                   <span className="text-ink-secondary">{s.label}</span>
                   <span className="ml-auto pl-2 font-mono font-semibold tabular-nums">
                     {formatValue(s.values[active] ?? 0, unit)}

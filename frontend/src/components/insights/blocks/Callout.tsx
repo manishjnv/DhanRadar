@@ -15,7 +15,7 @@ export function Callout({ embed }: { embed: CalloutEmbed }) {
       role="note"
       className={cn('w-full min-w-0 rounded-lg border border-line border-l-2 bg-surface p-3', t.border)}
     >
-      <p className="text-caption font-semibold uppercase tracking-[0.06em] text-ink-muted">{t.label}</p>
+      <p className="text-caption font-semibold uppercase text-ink-muted">{t.label}</p>
       <p className="mt-0.5 text-small font-semibold text-ink">{embed.title}</p>
       <p
         // Template string, not cn(): the class merger drops text-small next to a text colour.
