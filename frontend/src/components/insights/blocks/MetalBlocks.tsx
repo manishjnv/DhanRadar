@@ -15,6 +15,7 @@
 
 import * as React from 'react';
 import { cn } from '@/lib/cn';
+import { useWidth } from './useWidth';
 import type { MetalEmbed } from '@/features/articles/types';
 import data from '@/content/insights/gold-silver-50-years.data.json';
 
@@ -102,20 +103,6 @@ function Switches() {
         options={[{ v: 'inr', t: 'Rupees (₹)' }, { v: 'usd', t: 'US dollars' }]} />
     </div>
   );
-}
-
-/** Real pixel width of a chart box, so chart text keeps one size on every screen. */
-function useWidth(initial = 720) {
-  const ref = React.useRef<HTMLDivElement>(null);
-  const [w, setW] = React.useState(initial);
-  React.useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => el.clientWidth > 0 && setW(el.clientWidth));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-  return [ref, w] as const;
 }
 
 function Card({ title, children, side, table }: {
@@ -365,27 +352,19 @@ function HeatmapView() {
           rows={grid.map((r) => [r.year, ...MONTHS.map((_, i) => (r.changes[i] == null ? '—' : plainPct(r.changes[i] as number, 1)))])}
         />
       }
-      side={
-        <>
-      <p className="flex flex-col gap-1 text-caption text-ink-muted">
+    >
+      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-ink-muted">
         <span><span className="mr-1 inline-block h-2.5 w-4 rounded-[1px] bg-royal align-middle" />▲ Blue: the price rose</span>
         <span><span className="mr-1 inline-block h-2.5 w-4 rounded-[1px] bg-amber align-middle" />▼ Orange: the price fell</span>
         <span>Stronger colour: bigger change (full colour at 8% or more).</span>
       </p>
-      <p className="min-h-[3em] rounded-lg border border-line bg-surface-2 p-2 text-small text-ink-secondary" aria-live="polite">
+      <p className="my-2 rounded-lg border border-line bg-surface-2 px-2 py-1 text-small text-ink-secondary" aria-live="polite">
         {sel && cell != null ? (
           <><span className="font-semibold text-ink">{FULL[MONTHS[sel.m]]} {sel.y}:</span> {pct(cell)}</>
         ) : (
-          'Point at or tap a square to see that month. Each row is a year, each column a month.'
+          'Point at or tap a square to see that month. Each row is a year, each column a month. Read down one column: a month that was reliably good would be blue from top to bottom.'
         )}
       </p>
-          <p className="text-small text-ink-secondary">
-            Read down one column. A month that was reliably good would be blue from top to bottom. Every column has both
-            colours.
-          </p>
-        </>
-      }
-    >
       <div className="grid grid-cols-[2.6rem_repeat(12,minmax(0,1fr))] gap-px" aria-hidden="true" onMouseLeave={() => setSel(null)}>
         <span />
         {MONTHS.map((m) => (

@@ -17,7 +17,14 @@ export function Callout({ embed }: { embed: CalloutEmbed }) {
     >
       <p className="text-caption font-semibold uppercase tracking-[0.06em] text-ink-muted">{t.label}</p>
       <p className="mt-0.5 text-small font-semibold text-ink">{embed.title}</p>
-      <p className="mt-1 whitespace-pre-line text-small text-ink-secondary">{embed.body}</p>
+      <p
+        className={cn(
+          'mt-1 whitespace-pre-line text-small text-ink-secondary',
+          embed.tone === 'definition' && embed.body.split(/\n/).length >= 6 && 'lg:columns-2 lg:gap-8',
+        )}
+      >
+        {embed.body}
+      </p>
     </aside>
   );
 }
