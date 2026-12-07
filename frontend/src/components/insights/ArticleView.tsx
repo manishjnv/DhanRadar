@@ -38,7 +38,7 @@ function renderBlocks(blocks: readonly Block[]): React.ReactNode {
       i++;
     } else {
       out.push(
-        <div key={i} className="max-w-[75ch] lg:col-span-12">
+        <div key={i} className="lg:col-span-12">
           <Markdown text={b.text} />
         </div>,
       );
@@ -61,7 +61,7 @@ export function ArticleView({ meta, article }: { meta: InsightMeta; article: Par
       <header className="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="lg:col-span-7">
           <h1 className="font-serif text-h1 text-ink">{meta.title}</h1>
-          <p className="mt-2 max-w-[75ch] text-body text-ink-secondary">{meta.summary}</p>
+          <p className="mt-2 text-body text-ink-secondary">{meta.summary}</p>
           <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-ink-muted">
             <span>{meta.author}</span>
             <span aria-hidden="true">·</span>
