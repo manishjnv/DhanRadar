@@ -20,8 +20,7 @@ export function Callout({ embed }: { embed: CalloutEmbed }) {
       <p
         // Template string, not cn(): the class merger drops text-small next to a text colour.
         className={`mt-1 whitespace-pre-line text-small text-ink-secondary ${
-          embed.tone === 'definition' && embed.body.split(/
-/).length >= 6 ? 'lg:columns-2 lg:gap-8' : ''
+          embed.tone === 'definition' && embed.body.split(/\n/).length >= 6 ? 'lg:columns-2 lg:gap-8' : ''
         }`}
       >
         {embed.body}
