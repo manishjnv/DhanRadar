@@ -238,22 +238,19 @@ function PriceView() {
           rows={[...fiveYears.map((i) => [`Jan ${start + i / 12}`, money(p[i], cur)]), [LAST, money(p[last], cur)]]}
         />
       }
-      side={
-        <>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+    >
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             <Stat label="January 1975" value={money(p[0], cur)} />
             <Stat label={`Highest, ${ym(d.now.all_time_high.month)}`} value={money(d.now.all_time_high.price, cur)} />
             <div className="col-span-2 sm:col-span-1">
               <Stat label={LAST} value={money(p[last], cur)} note={`${plainPct(d.now.all_time_high.distance)} from the highest`} />
             </div>
           </div>
-          <p className="text-small text-ink-secondary">
-            Each line on the left is about double the line below it. So the same % change looks the same size in every
-            decade. The orange dot is the highest month. All prices are {unitOf(key)}.
-          </p>
-        </>
-      }
-    >
+      <p className="my-2 text-small text-ink-secondary" role="status">
+        Showing {NAMES[metal].toLowerCase()} in {cur === 'inr' ? 'rupees' : 'US dollars'} ({unitOf(key)}). The buttons
+        above change every chart on this page. Each line on the left of the chart is about double the line below it,
+        so the same % change looks the same size in every decade.
+      </p>
       <p className="mb-1 flex flex-wrap gap-x-4 text-caption text-ink-muted" aria-hidden="true">
         <span><span className="mr-1 inline-block w-5 border-t-2 border-royal align-middle" />Price</span>
         <span><span className="mr-1 inline-block w-5 border-t-2 border-dashed border-ink-muted align-middle" />12-month average</span>

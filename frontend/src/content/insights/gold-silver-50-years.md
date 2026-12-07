@@ -5,10 +5,6 @@ This page is for learning. It is not investment advice, and it does not tell you
 Many people say that gold always goes up. This page checks that against 50 years of real prices. All prices here are monthly averages. Rupee prices are the international price changed into rupees. The price at a jeweller or in a fund is higher, because of import duty, GST and dealer margin.
 
 ```embed
-{"name": "metal", "view": "chooser"}
-```
-
-```embed
 {"name": "metal", "view": "price"}
 ```
 
