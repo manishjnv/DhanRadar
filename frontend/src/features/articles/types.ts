@@ -92,7 +92,9 @@ export interface CalculatorEmbed {
 }
 
 /** Gold and silver explorer blocks. All read one static data file; no input from content. */
-export const METAL_VIEWS = ['chooser', 'now', 'calculator', 'below-peak', 'months', 'hindsight', 'range'] as const;
+export const METAL_VIEWS = [
+  'chooser', 'price', 'now', 'calculator', 'decades', 'below-peak', 'months', 'heatmap', 'hindsight', 'range',
+] as const;
 export interface MetalEmbed {
   name: 'metal';
   view: (typeof METAL_VIEWS)[number];

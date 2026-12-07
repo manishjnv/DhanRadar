@@ -104,14 +104,37 @@ function Switches() {
   );
 }
 
-function Card({ title, children, table }: { title: string; children: React.ReactNode; table?: React.ReactNode }) {
+/** Real pixel width of a chart box, so chart text keeps one size on every screen. */
+function useWidth(initial = 720) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const [w, setW] = React.useState(initial);
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => el.clientWidth > 0 && setW(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, w] as const;
+}
+
+function Card({ title, children, side, table }: {
+  title: string; children: React.ReactNode; side?: React.ReactNode; table?: React.ReactNode;
+}) {
   return (
     <figure className="w-full min-w-0 rounded-lg border border-line bg-surface p-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <figcaption className="text-small font-semibold text-ink">{title}</figcaption>
         <Switches />
       </div>
-      <div className="mt-3">{children}</div>
+      {side ? (
+        <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <div className="min-w-0">{children}</div>
+          <div className="min-w-0 space-y-2">{side}</div>
+        </div>
+      ) : (
+        <div className="mt-3">{children}</div>
+      )}
       {table && (
         <details className="mt-3">
           <summary className="cursor-pointer text-caption text-royal underline underline-offset-2">Show as table</summary>
@@ -179,6 +202,224 @@ function SwitchView() {
   );
 }
 
+// ---- price history (log scale) ---------------------------------------------------
+const axisMoney = (v: number, cur: Cur) =>
+  cur === 'usd' ? `$${v.toLocaleString('en-US')}` : v >= 1e5 ? `₹${v / 1e5} lakh` : `₹${v.toLocaleString('en-IN')}`;
+
+function PriceView() {
+  const { metal, cur, key, d } = useChoice();
+  const p = d.series.price;
+  const start = Number(d.series.start.slice(0, 4));
+  const [ref, W] = useWidth();
+  const H = 300, L = 62, R = 10, T = 22, B = 24;
+  const lo = Math.log10(Math.min(...p)), hi = Math.log10(Math.max(...p));
+  const x = (i: number) => L + ((W - L - R) * i) / (p.length - 1);
+  const y = (v: number) => T + (H - T - B) * (1 - (Math.log10(v) - lo) / (hi - lo));
+  const line = (vals: readonly number[], from = 0) =>
+    vals.map((v, i) => `${i ? 'L' : 'M'}${x(i + from).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  // ponytail: 12-month average recomputed here (623 points), not stored in the data file
+  const avg = p.slice(11).map((_, i) => p.slice(i, i + 12).reduce((a, b) => a + b, 0) / 12);
+  const ticks: number[] = [];
+  for (let e = Math.floor(lo); e <= Math.ceil(hi); e++)
+    for (const m of [1, 2, 5]) {
+      const v = m * 10 ** e;
+      if (Math.log10(v) >= lo && Math.log10(v) <= hi) ticks.push(v);
+    }
+  const top = p.indexOf(Math.max(...p));
+  const last = p.length - 1;
+  const mult = d.long_run[0].multiple;
+  const fiveYears = Array.from({ length: Math.floor(last / 60) + 1 }, (_, i) => i * 60);
+  return (
+    <Card
+      title={`${NAMES[metal]} in ${cur === 'inr' ? 'rupees' : 'US dollars'}, 1975 to ${LAST}: about ${Math.round(mult)} times higher, with long flat and falling stretches`}
+      table={
+        <Table
+          head={['Month', `Price (${unitOf(key)})`]}
+          rows={[...fiveYears.map((i) => [`Jan ${start + i / 12}`, money(p[i], cur)]), [LAST, money(p[last], cur)]]}
+        />
+      }
+      side={
+        <>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
+            <Stat label="January 1975" value={money(p[0], cur)} />
+            <Stat label={`Highest, ${ym(d.now.all_time_high.month)}`} value={money(d.now.all_time_high.price, cur)} />
+            <div className="col-span-2 sm:col-span-1">
+              <Stat label={LAST} value={money(p[last], cur)} note={`${plainPct(d.now.all_time_high.distance)} from the highest`} />
+            </div>
+          </div>
+          <p className="text-small text-ink-secondary">
+            Each line on the left is about double the line below it. So the same % change looks the same size in every
+            decade. The orange dot is the highest month. All prices are {unitOf(key)}.
+          </p>
+        </>
+      }
+    >
+      <p className="mb-1 flex flex-wrap gap-x-4 text-caption text-ink-muted" aria-hidden="true">
+        <span><span className="mr-1 inline-block w-5 border-t-2 border-royal align-middle" />Price</span>
+        <span><span className="mr-1 inline-block w-5 border-t-2 border-dashed border-ink-muted align-middle" />12-month average</span>
+        <span><span className="mr-1 inline-block h-2 w-2 rounded-full bg-amber align-middle" />Highest month</span>
+      </p>
+      <div ref={ref}>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" className="block h-auto text-ink-muted"
+        aria-label={`${NAMES[metal]} monthly average price from January 1975 to ${LAST}, ${unitOf(key)}. It rose from ${money(p[0], cur)} to ${money(p[last], cur)}. The highest month was ${ym(d.now.all_time_high.month)} at ${money(d.now.all_time_high.price, cur)}.`}>
+        {ticks.map((t) => (
+          <g key={t}>
+            <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="var(--border)" strokeWidth="1" />
+            <text x={L - 6} y={y(t) + 4} textAnchor="end" fontSize="12" fill="currentColor" className="font-mono">{axisMoney(t, cur)}</text>
+          </g>
+        ))}
+        {[1980, 1990, 2000, 2010, 2020].map((yr) => (
+          <text key={yr} x={x((yr - start) * 12)} y={H - 8} textAnchor="middle" fontSize="12" fill="currentColor" className="font-mono">{yr}</text>
+        ))}
+        <path d={`${line(p)} L${x(last)},${H - B} L${x(0)},${H - B} Z`} fill="#1E5EFF" fillOpacity="0.07" />
+        <path d={line(avg, 11)} fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="5 4" />
+        <path d={line(p)} fill="none" stroke="#1E5EFF" strokeWidth="2" strokeLinejoin="round" />
+        <circle cx={x(top)} cy={y(p[top])} r="4.5" fill="#F5A623" stroke="#fff" strokeWidth="1.5" />
+        <text x={x(top) - 8} y={y(p[top]) - 6} textAnchor="end" fontSize="12" fill="currentColor">{ym(d.now.all_time_high.month)}</text>
+        <circle cx={x(last)} cy={y(p[last])} r="4" fill="#1E5EFF" stroke="#fff" strokeWidth="1.5" />
+      </svg>
+      </div>
+    </Card>
+  );
+}
+
+// ---- growth by decade ---------------------------------------------------------
+/** Average growth per year from January of each decade to January of the next (last one: to the last month). */
+export function decades(prices: readonly number[], startYear: number) {
+  const out: { label: string; perYear: number }[] = [];
+  const last = prices.length - 1;
+  for (let y0 = startYear; (y0 - startYear) * 12 < last; y0 = Math.floor(y0 / 10) * 10 + 10) {
+    const i0 = (y0 - startYear) * 12;
+    const i1 = Math.min((Math.floor(y0 / 10) * 10 + 10 - startYear) * 12, last);
+    out.push({
+      label: i1 === last ? `${y0} to now` : y0 % 10 ? `${y0}–${String(y0 + 4).slice(2)}` : `${y0}s`,
+      perYear: (prices[i1] / prices[i0]) ** (12 / (i1 - i0)) - 1,
+    });
+  }
+  return out;
+}
+
+function DecadesView() {
+  const { metal, d } = useChoice();
+  const rows = decades(d.series.price, Number(d.series.start.slice(0, 4)));
+  const best = rows.reduce((a, b) => (b.perYear > a.perYear ? b : a));
+  const worst = rows.reduce((a, b) => (b.perYear < a.perYear ? b : a));
+  const [ref, W] = useWidth();
+  const H = 230, L = 4, R = 4, T = 24, B = 26;
+  const max = Math.max(...rows.map((r) => r.perYear), 0.01), min = Math.min(...rows.map((r) => r.perYear), 0);
+  const y = (v: number) => T + ((H - T - B - (min < 0 ? 18 : 0)) * (max - v)) / (max - min);
+  const bw = (W - L - R) / rows.length;
+  return (
+    <Card
+      title={`${NAMES[metal]}, growth per year in each decade: from ${pct(worst.perYear)} (${worst.label}) to ${pct(best.perYear)} (${best.label})`}
+      table={<Table head={['Period', 'Average growth per year']} rows={rows.map((r) => [r.label, pct(r.perYear)])} />}
+      side={
+        <>
+          <div className="grid grid-cols-2 gap-2">
+            <Stat label={`Strongest: ${best.label}`} value={pct(best.perYear)} cls={tone(best.perYear)} note="a year" />
+            <Stat label={`Weakest: ${worst.label}`} value={pct(worst.perYear)} cls={tone(worst.perYear)} note="a year" />
+          </div>
+          <p className="text-small text-ink-secondary">
+            Each bar is the steady yearly rate from January of the first year to January ten years later. The last bar
+            ends in {LAST}. A person who held for only one decade could get a very different result from the 50-year
+            average.
+          </p>
+        </>
+      }
+    >
+      <div ref={ref}>
+      <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" className="block h-auto text-ink-muted"
+        aria-label={`Average growth per year of ${NAMES[metal]} in each decade. ${rows.map((r) => `${r.label}: ${pct(r.perYear)}`).join('. ')}.`}>
+        {rows.map((r, i) => {
+          const up = r.perYear >= 0;
+          const top = up ? y(r.perYear) : y(0);
+          const h = Math.max(Math.abs(y(r.perYear) - y(0)), 2);
+          return (
+            <g key={r.label}>
+              <rect x={L + i * bw + bw * 0.14} y={top} width={bw * 0.72} height={h} rx="3" fill={up ? '#1E5EFF' : '#F5A623'} fillOpacity={up ? 0.85 : 1} />
+              <text x={L + i * bw + bw / 2} y={up ? top - 6 : top + h + 14} textAnchor="middle" fontSize="12" fontWeight="600" className="font-mono fill-ink">
+                {W < 480 ? plainPct(r.perYear, 1) : pct(r.perYear)}
+              </text>
+              <text x={L + i * bw + bw / 2} y={H - 8} textAnchor="middle" fontSize="12" fill="currentColor">{W < 480 ? r.label.replace(' to now', '+') : r.label}</text>
+            </g>
+          );
+        })}
+        <line x1={L} x2={W - R} y1={y(0)} y2={y(0)} stroke="currentColor" strokeWidth="1" />
+      </svg>
+      </div>
+    </Card>
+  );
+}
+
+// ---- year by month heatmap ----------------------------------------------------
+function HeatmapView() {
+  const { metal, d } = useChoice();
+  const grid = d.month_pattern.heatmap;
+  const [sel, setSel] = React.useState<{ y: number; m: number } | null>(null);
+  const cell = sel ? grid.find((r) => r.year === sel.y)?.changes[sel.m] : undefined;
+  const all = grid.flatMap((r) => r.changes).filter((c): c is number => c !== null && c !== undefined);
+  const up = all.filter((c) => c > 0).length;
+  return (
+    <Card
+      title={`${NAMES[metal]}: every month since 1975. The price rose in ${up} of ${all.length} months (${plainPct(up / all.length)}); no column is one colour`}
+      table={
+        <Table
+          head={['Year', ...MONTHS]}
+          rows={grid.map((r) => [r.year, ...MONTHS.map((_, i) => (r.changes[i] == null ? '—' : plainPct(r.changes[i] as number, 1)))])}
+        />
+      }
+      side={
+        <>
+      <p className="flex flex-col gap-1 text-caption text-ink-muted">
+        <span><span className="mr-1 inline-block h-2.5 w-4 rounded-[1px] bg-royal align-middle" />▲ Blue: the price rose</span>
+        <span><span className="mr-1 inline-block h-2.5 w-4 rounded-[1px] bg-amber align-middle" />▼ Orange: the price fell</span>
+        <span>Stronger colour: bigger change (full colour at 8% or more).</span>
+      </p>
+      <p className="min-h-[3em] rounded-lg border border-line bg-surface-2 p-2 text-small text-ink-secondary" aria-live="polite">
+        {sel && cell != null ? (
+          <><span className="font-semibold text-ink">{FULL[MONTHS[sel.m]]} {sel.y}:</span> {pct(cell)}</>
+        ) : (
+          'Point at or tap a square to see that month. Each row is a year, each column a month.'
+        )}
+      </p>
+          <p className="text-small text-ink-secondary">
+            Read down one column. A month that was reliably good would be blue from top to bottom. Every column has both
+            colours.
+          </p>
+        </>
+      }
+    >
+      <div className="grid grid-cols-[2.6rem_repeat(12,minmax(0,1fr))] gap-px" aria-hidden="true" onMouseLeave={() => setSel(null)}>
+        <span />
+        {MONTHS.map((m) => (
+          <span key={m} className="text-center text-caption text-ink-muted">{m.slice(0, 1)}<span className="hidden sm:inline">{m.slice(1)}</span></span>
+        ))}
+        {grid.map((r) => (
+          <React.Fragment key={r.year}>
+            <span className="pr-1 text-right font-mono text-[10px] leading-[10px] text-ink-muted">{r.year % 5 === 0 ? r.year : ''}</span>
+            {MONTHS.map((_, i) => {
+              const c = r.changes[i];
+              if (c == null) return <span key={i} className="h-2.5" />;
+              return (
+                // Pointer-only extra: the grid is aria-hidden and "Show as table" is the keyboard and screen-reader route.
+                // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+                <span
+                  key={i}
+                  onMouseEnter={() => setSel({ y: r.year, m: i })}
+                  onClick={() => setSel({ y: r.year, m: i })}
+                  className={cn('h-2.5 rounded-[1px]', c >= 0 ? 'bg-royal' : 'bg-amber',
+                    sel?.y === r.year && sel.m === i && 'outline outline-2 outline-ink')}
+                  style={{ opacity: Math.max(0.12, Math.min(1, Math.abs(c) / 0.08)) }}
+                />
+              );
+            })}
+          </React.Fragment>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
 // ---- 2. now -----------------------------------------------------------------------
 function NowView() {
   const { metal, cur, key, d } = useChoice();
@@ -200,13 +441,17 @@ function NowView() {
         />
       }
     >
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
         <Stat label={`Price, ${LAST}`} value={money(n.price, cur)} note={unitOf(key)} />
         <Stat label="From its highest month" value={pct(n.all_time_high.distance)} cls={tone(n.all_time_high.distance)}
           note={`Highest: ${ym(n.all_time_high.month)}`} />
         <Stat label="Last 12 months" value={pct(n.change['12m'])} cls={tone(n.change['12m'])}
           note={`3 months: ${pct(n.change['3m'])}`} />
         <Stat label="Last 5 years" value={pct(n.change['5y'])} cls={tone(n.change['5y'])} />
+        <Stat label="Growth per year since 1975" value={pct(d.long_run[0].growth_per_year)} cls={tone(d.long_run[0].growth_per_year)}
+          note={`${Math.round(d.long_run[0].multiple)} times in ${d.long_run[0].years} years`} />
+        <Stat label="Deepest fall since 1975" value={pct(d.roughness.deepest_fall, 0)} cls={tone(d.roughness.deepest_fall)}
+          note={`Rose in ${plainPct(d.roughness.share_of_years_up)} of calendar years`} />
       </div>
     </Card>
   );
@@ -296,7 +541,8 @@ function BelowPeakView() {
   const { metal, d } = useChoice();
   const s = d.series.below_peak;
   const start = Number(d.series.start.slice(0, 4));
-  const W = 720, H = 260, L = 52, R = 8, T = 28, B = 28;
+  const [ref, W] = useWidth();
+  const H = 250, L = 44, R = 8, T = 24, B = 24;
   const min = Math.min(...s);
   const floor = Math.floor(min * 10) / 10;
   const x = (i: number) => L + ((W - L - R) * i) / (s.length - 1);
@@ -319,7 +565,21 @@ function BelowPeakView() {
           ])}
         />
       }
+      side={
+        <>
+          <div className="grid grid-cols-2 gap-2">
+            <Stat label="Deepest fall" value={pct(d.roughness.deepest_fall, 0)} cls={tone(d.roughness.deepest_fall)} />
+            <Stat label="Longest wait" value={`${longest.years_to_recover} years`} note={`${ym(longest.peak)} to ${ym(longest.recovered ?? '')}`} />
+          </div>
+      <p className="text-small text-ink-secondary">
+        0% means the price was at a new high. The shaded band is the longest wait: a buyer at the {ym(longest.peak)} peak
+        saw the same price again only in {ym(longest.recovered ?? '')}.
+        {open && ` The price is now ${plainPct(open.depth)} below its ${ym(open.peak)} peak.`}
+      </p>
+        </>
+      }
     >
+      <div ref={ref}>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" className="block h-auto text-ink-muted"
         aria-label={`${NAMES[metal]} price compared with its earlier peak, 1975 to ${LAST}. The deepest fall was ${plainPct(d.roughness.deepest_fall)}. The longest wait to get back was ${longest.years_to_recover} years, from ${ym(longest.peak)} to ${ym(longest.recovered ?? '')}.`}>
         <rect x={x(idx(longest.peak))} y={T} width={x(idx(longest.recovered ?? longest.peak)) - x(idx(longest.peak))} height={H - T - B}
@@ -327,22 +587,18 @@ function BelowPeakView() {
         {ticks.map((t) => (
           <g key={t}>
             <line x1={L} x2={W - R} y1={y(t)} y2={y(t)} stroke="var(--border)" strokeWidth="1" />
-            <text x={L - 6} y={y(t) + 5} textAnchor="end" fontSize="16" fill="currentColor" className="font-mono">{plainPct(t)}</text>
+            <text x={L - 6} y={y(t) + 4} textAnchor="end" fontSize="12" fill="currentColor" className="font-mono">{plainPct(t)}</text>
           </g>
         ))}
         {[1980, 1990, 2000, 2010, 2020].map((yr) => (
-          <text key={yr} x={x((yr - start) * 12)} y={H - 8} textAnchor="middle" fontSize="16" fill="currentColor" className="font-mono">{yr}</text>
+          <text key={yr} x={x((yr - start) * 12)} y={H - 8} textAnchor="middle" fontSize="12" fill="currentColor" className="font-mono">{yr}</text>
         ))}
         <path d={path} fill="#F5A623" fillOpacity="0.35" stroke="#F5A623" strokeWidth="1.5" />
-        <text x={(x(idx(longest.peak)) + x(idx(longest.recovered ?? longest.peak))) / 2} y={18} textAnchor="middle" fontSize="16" fill="currentColor">
+        <text x={(x(idx(longest.peak)) + x(idx(longest.recovered ?? longest.peak))) / 2} y={16} textAnchor="middle" fontSize="12" fill="currentColor">
           Longest wait: {longest.years_to_recover} years
         </text>
       </svg>
-      <p className="mt-2 text-small text-ink-secondary">
-        0% means the price was at a new high. The shaded band is the longest wait: a buyer at the {ym(longest.peak)} peak
-        saw the same price again only in {ym(longest.recovered ?? '')}.
-        {open && ` The price is now ${plainPct(open.depth)} below its ${ym(open.peak)} peak.`}
-      </p>
+      </div>
     </Card>
   );
 }
@@ -456,6 +712,49 @@ function HindsightView() {
   );
 }
 
+type Pcts = { p10: number; p25: number; p50: number; p75: number; p90: number };
+/** Box and line for each row on one shared % axis; the dashed line is today's price. */
+function RangeChart({ rows, label }: { rows: { t: string; r: Pcts }[]; label: string }) {
+  const [ref, W] = useWidth();
+  const L = 12, R = 12, rowH = 58, T = 30;
+  const H = T + rows.length * rowH + 26;
+  const lo = Math.min(0, ...rows.map((q) => q.r.p10)), hi = Math.max(0, ...rows.map((q) => q.r.p90));
+  const pad = (hi - lo) * 0.06;
+  const x = (v: number) => L + ((W - L - R) * (v - lo + pad)) / (hi - lo + 2 * pad);
+  const step = [0.05, 0.1, 0.2, 0.25, 0.5, 1].find((q) => (hi - lo) / q <= 7) ?? 2;
+  const ticks: number[] = [];
+  for (let t = Math.ceil(lo / step) * step; t <= hi + 1e-9; t += step) ticks.push(Math.round(t * 100) / 100);
+  return (
+    <div ref={ref} className="mt-3">
+    <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={label} className="block h-auto text-ink-muted">
+      {ticks.map((t) => (
+        <g key={t}>
+          <line x1={x(t)} x2={x(t)} y1={T} y2={H - 24} stroke="var(--border)" strokeWidth="1" />
+          <text x={x(t)} y={H - 6} textAnchor="middle" fontSize="12" fill="currentColor" className="font-mono">
+            {t > 0 ? '+' : ''}{plainPct(t)}
+          </text>
+        </g>
+      ))}
+      <line x1={x(0)} x2={x(0)} y1={18} y2={H - 24} stroke="currentColor" strokeWidth="1.5" strokeDasharray="5 4" />
+      <text x={x(0)} y={12} textAnchor={x(0) < 60 ? 'start' : 'middle'} fontSize="12" className="fill-ink">Today&apos;s price</text>
+      {rows.map((q, i) => {
+        const cy = T + i * rowH + 36;
+        return (
+          <g key={q.t}>
+            <text x={L} y={cy - 16} fontSize="12" className="fill-ink" stroke="#fff" strokeWidth="4" paintOrder="stroke">{q.t}</text>
+            <line x1={x(q.r.p10)} x2={x(q.r.p90)} y1={cy} y2={cy} stroke="currentColor" strokeWidth="2" />
+            <line x1={x(q.r.p10)} x2={x(q.r.p10)} y1={cy - 6} y2={cy + 6} stroke="currentColor" strokeWidth="2" />
+            <line x1={x(q.r.p90)} x2={x(q.r.p90)} y1={cy - 6} y2={cy + 6} stroke="currentColor" strokeWidth="2" />
+            <rect x={x(q.r.p25)} y={cy - 9} width={Math.max(x(q.r.p75) - x(q.r.p25), 2)} height="18" rx="3" fill="#1E5EFF" fillOpacity={i === 0 ? 0.9 : 0.45} />
+            <path d={`M${x(q.r.p50)},${cy - 9} l8,9 l-8,9 l-8,-9 Z`} fill="#fff" stroke="#0B1F3A" strokeWidth="2" />
+          </g>
+        );
+      })}
+    </svg>
+    </div>
+  );
+}
+
 // ---- 7. history-based range -------------------------------------------------------
 function RangeView() {
   const { metal, cur, d } = useChoice();
@@ -464,8 +763,6 @@ function RangeView() {
   const block = n.ranges[hz];
   const r = block.similar ?? block.all_history;
   if (!r) return null;
-  const lo = Math.min(r.p10, 0), hi = Math.max(r.p90, 0);
-  const pos = (v: number) => `${((v - lo) / (hi - lo)) * 100}%`;
   const why = [
     block.similar_conditions.includes('trend') && `the price was ${n.trend_up ? 'above' : 'below'} its 12-month average`,
     block.similar_conditions.includes('momentum') && `it was ${n.momentum_up ? 'higher' : 'lower'} than 3 months before`,
@@ -489,29 +786,28 @@ function RangeView() {
           ]}
         />
       }
-    >
-      <Seg label="Period" value={hz} onChange={setHz} options={[{ v: '1y', t: '1 year later' }, { v: '5y', t: '5 years later' }]} />
-      <div className="relative mt-8 h-10" role="img"
-        aria-label={`History-based range for ${years} later. Half of the cases were between ${pct(r.p25, 0)} and ${pct(r.p75, 0)}. Eight in ten were between ${pct(r.p10, 0)} and ${pct(r.p90, 0)}. The middle case was ${pct(r.p50, 0)}.`}>
-        <div className="absolute top-[18px] h-1 rounded bg-ink-muted/50" style={{ left: pos(r.p10), right: `calc(100% - ${pos(r.p90)})` }} />
-        <div className="absolute top-3 h-4 rounded-sm bg-royal/70" style={{ left: pos(r.p25), right: `calc(100% - ${pos(r.p75)})` }} />
-        <div className="absolute top-1 h-8 w-0.5 bg-ink" style={{ left: pos(r.p50) }} />
-        <div className="absolute -top-6 -translate-x-1/2 text-caption text-ink" style={{ left: pos(0) }}>Today ▼</div>
-        <div className="absolute top-0 h-10 border-l border-dashed border-ink" style={{ left: pos(0) }} />
-      </div>
-      <div className="mt-1 flex justify-between font-mono text-caption tabular-nums text-ink-muted">
-        <span>{pct(r.p10, 0)}</span>
-        <span>{pct(r.p90, 0)}</span>
-      </div>
-      <ul className="mt-2 space-y-0.5 text-small text-ink-secondary">
-        <li><span className="font-semibold text-ink">Thick bar, half of the cases:</span> {pct(r.p25, 0)} to {pct(r.p75, 0)} ({money(r.price.p25, cur)} to {money(r.price.p75, cur)}).</li>
+      side={
+        <>
+      <ul className="space-y-1 text-small text-ink-secondary">
+        <li><span className="font-semibold text-ink">Blue box, half of the cases:</span> {pct(r.p25, 0)} to {pct(r.p75, 0)} ({money(r.price.p25, cur)} to {money(r.price.p75, cur)}).</li>
         <li><span className="font-semibold text-ink">Thin line, 8 cases in 10:</span> {pct(r.p10, 0)} to {pct(r.p90, 0)}.</li>
-        <li><span className="font-semibold text-ink">Tall mark, middle case:</span> {pct(r.p50, 0)}. The price was higher {plainPct(r.share_up)} of the time. Worst case: {pct(r.worst, 0)}.</li>
+        <li><span className="font-semibold text-ink">Diamond, middle case:</span> {pct(r.p50, 0)}. The price was higher {plainPct(r.share_up)} of the time. Worst case: {pct(r.worst, 0)}.</li>
       </ul>
-      <p className="mt-2 text-caption text-ink-muted">
+      <p className="text-caption text-ink-muted">
         From {r.n} past months since 1975 when, like in {LAST}, {why || 'all months are counted'}. The periods overlap, so the
         real number of separate cases is much smaller. News and events are not part of this.
       </p>
+        </>
+      }
+    >
+      <Seg label="Period" value={hz} onChange={setHz} options={[{ v: '1y', t: '1 year later' }, { v: '5y', t: '5 years later' }]} />
+      <RangeChart
+        rows={[
+          ...(block.similar ? [{ t: `Months like ${LAST} (${block.similar.n} cases)`, r: block.similar }] : []),
+          { t: `All months since 1975 (${block.all_history.n} cases)`, r: block.all_history },
+        ]}
+        label={`History-based range for ${years} later. Half of the cases were between ${pct(r.p25, 0)} and ${pct(r.p75, 0)}. Eight in ten were between ${pct(r.p10, 0)} and ${pct(r.p90, 0)}. The middle case was ${pct(r.p50, 0)}.`}
+      />
     </Card>
   );
 }
@@ -519,10 +815,13 @@ function RangeView() {
 export function MetalBlock({ view }: { view: MetalEmbed['view'] }) {
   switch (view) {
     case 'chooser': return <SwitchView />;
+    case 'price': return <PriceView />;
     case 'now': return <NowView />;
     case 'calculator': return <CalculatorView />;
+    case 'decades': return <DecadesView />;
     case 'below-peak': return <BelowPeakView />;
     case 'months': return <MonthsView />;
+    case 'heatmap': return <HeatmapView />;
     case 'hindsight': return <HindsightView />;
     case 'range': return <RangeView />;
   }

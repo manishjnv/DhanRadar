@@ -5,16 +5,11 @@ This page is for learning. It is not investment advice, and it does not tell you
 Many people say that gold always goes up. This page checks that against 50 years of real prices. All prices here are monthly averages. Rupee prices are the international price changed into rupees. The price at a jeweller or in a fund is higher, because of import duty, GST and dealer margin.
 
 ```embed
-{
-  "name": "callout",
-  "tone": "takeaway",
-  "title": "Key takeaways",
-  "body": "1. Gold grew a lot over 50 years, most of all in rupees.\n2. A large part of the rupee gain came from the rupee falling against the dollar.\n3. The ride was rough. Gold once fell 45% in rupees and took almost 7 years to come back.\n4. Some months rose more often than others, but the pattern is weak.\n5. The best month is easy to find afterwards. A rule that used only earlier years gave no steady edge over no timing.\n6. The range of what came next, in the past, was wide."
-}
+{"name": "metal", "view": "chooser"}
 ```
 
 ```embed
-{"name": "metal", "view": "chooser"}
+{"name": "metal", "view": "price"}
 ```
 
 ## Where gold and silver stand now
@@ -43,6 +38,12 @@ Silver grew less. ₹10,000 from January 1975 became about ₹13.0 lakh, an aver
 
 ```embed
 {"name": "metal", "view": "calculator"}
+```
+
+The growth did not come evenly. Some decades were strong, and some were weak or flat. The chart below shows each decade on its own.
+
+```embed
+{"name": "metal", "view": "decades"}
 ```
 
 Prices of everything rose in these years too. After India's consumer price rise is taken out, ₹1 of gold from January 1975 was worth about 6.3 times as much in March 2025. That is about 3.7% a year above inflation. India's price series in our data ends in March 2025, so this figure stops there.
@@ -93,6 +94,12 @@ Even the strongest month failed in about 3 years out of 10. September 1975 fell 
 
 ```embed
 {"name": "metal", "view": "months"}
+```
+
+The grid below shows every single month since 1975. If one month were reliably good, its column would be one colour from top to bottom. No column is.
+
+```embed
+{"name": "metal", "view": "heatmap"}
 ```
 
 *In one line: a few months rose a little more often; most months tell you nothing.*
