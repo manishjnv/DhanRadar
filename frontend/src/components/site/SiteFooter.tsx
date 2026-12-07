@@ -38,6 +38,7 @@ const COLUMNS = [
   {
     heading: 'Learn',
     links: [
+      { href: '/insights', label: 'Insights' },
       { href: '/methodology', label: 'Methodology' },
       { href: '/learn/tax', label: 'Tax Education' },
       { href: '/learn/concepts', label: 'Investing Basics' },
