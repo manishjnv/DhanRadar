@@ -3,14 +3,14 @@
 import * as React from 'react';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { cn } from '@/lib/cn';
+import { useWidth } from './useWidth';
 import type { ChartEmbed } from '@/features/articles/types';
 
 const PALETTE = ['#1E5EFF', '#00B386', '#F5A623', '#00C2FF'] as const;
 const DASH = ['', '6 4', '2 3', '8 3 2 3'] as const;
 
-const W = 720;
-const H = 320;
-const M = { l: 64, r: 16, t: 12, b: 56 };
+const H = 300;
+const M = { l: 52, r: 12, t: 10, b: 44 };
 
 /** Round a positive maximum up to 1, 2, 2.5, 5 or 10 times a power of ten. */
 export function niceMax(v: number): number {
@@ -28,6 +28,7 @@ export function formatValue(v: number, unit?: string): string {
 export function Chart({ embed }: { embed: ChartEmbed }) {
   const [asTable, setAsTable] = React.useState(false);
   const [active, setActive] = React.useState<number | null>(null);
+  const [ref, W] = useWidth();
   const { x, series, kind, unit } = embed;
 
   if (x.length === 0 || series.length === 0) {
@@ -48,7 +49,7 @@ export function Chart({ embed }: { embed: ChartEmbed }) {
   const colW = pw / x.length;
   const cx = (i: number) => M.l + colW * (i + 0.5);
   const ticks = [0, 1, 2, 3, 4].map((i) => yMin + ((yMax - yMin) * i) / 4);
-  const every = x.length > 8 ? 2 : 1;
+  const every = Math.max(1, Math.ceil(x.length / (pw / 60)));
   const barW = Math.min(36, (colW * 0.7) / series.length);
 
   const clear = () => setActive(null);
@@ -123,6 +124,7 @@ export function Chart({ embed }: { embed: ChartEmbed }) {
         </div>
       ) : (
         <div
+          ref={ref}
           role="presentation"
           className="relative mt-2"
           onMouseLeave={clear}
@@ -140,25 +142,25 @@ export function Chart({ embed }: { embed: ChartEmbed }) {
             {ticks.map((t) => (
               <g key={t}>
                 <line x1={M.l} x2={W - M.r} y1={sy(t)} y2={sy(t)} stroke="var(--border)" strokeWidth="1" />
-                <text x={M.l - 8} y={sy(t) + 6} textAnchor="end" fontSize="18" fill="currentColor" className="font-mono">
+                <text x={M.l - 8} y={sy(t) + 4} textAnchor="end" fontSize="12" fill="currentColor" className="font-mono">
                   {formatValue(t)}
                 </text>
               </g>
             ))}
             {x.map((label, i) =>
               i % every === 0 ? (
-                <text key={`${label}-${i}`} x={cx(i)} y={H - M.b + 22} textAnchor="middle" fontSize="18" fill="currentColor" className="font-mono">
+                <text key={`${label}-${i}`} x={cx(i)} y={H - M.b + 16} textAnchor="middle" fontSize="12" fill="currentColor" className="font-mono">
                   {label}
                 </text>
               ) : null,
             )}
-            <text x={M.l + pw / 2} y={H - 6} textAnchor="middle" fontSize="18" fill="currentColor">
+            <text x={M.l + pw / 2} y={H - 5} textAnchor="middle" fontSize="12" fill="currentColor">
               {embed.xLabel}
             </text>
             <text
-              transform={`translate(14 ${M.t + ph / 2}) rotate(-90)`}
+              transform={`translate(11 ${M.t + ph / 2}) rotate(-90)`}
               textAnchor="middle"
-              fontSize="18"
+              fontSize="12"
               fill="currentColor"
             >
               {embed.yLabel}
@@ -174,11 +176,11 @@ export function Chart({ embed }: { embed: ChartEmbed }) {
                     <polyline
                       points={s.values.map((v, i) => `${cx(i)},${sy(v)}`).join(' ')}
                       fill="none"
-                      strokeWidth="2.5"
+                      strokeWidth="2"
                       strokeDasharray={DASH[si % 4]}
                     />
                     {s.values.map((v, i) => (
-                      <circle key={i} cx={cx(i)} cy={sy(v)} r="4" stroke="none" />
+                      <circle key={i} cx={cx(i)} cy={sy(v)} r="3" stroke="none" />
                     ))}
                   </g>
                 ))
