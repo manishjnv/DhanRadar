@@ -11,6 +11,12 @@ describe('SiteFooter', () => {
     expect(link.getAttribute('href')).toBe('/data-deletion');
   });
 
+  it('links to /insights under Learn', () => {
+    render(<SiteFooter />);
+    const link = screen.getByRole('link', { name: 'Insights' });
+    expect(link.getAttribute('href')).toBe('/insights');
+  });
+
   it('links to /contact under Account', () => {
     render(<SiteFooter />);
     const link = screen.getByRole('link', { name: 'Contact us' });
