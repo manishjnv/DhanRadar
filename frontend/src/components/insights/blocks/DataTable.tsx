@@ -42,7 +42,7 @@ export function DataTable({ embed }: { embed: DataTableEmbed }) {
                       scope="col"
                       aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
                       className={cn(
-                        'bg-surface-2 px-3 py-2.5 font-mono text-caption font-semibold uppercase tracking-[0.06em]',
+                        'bg-surface-2 px-3 py-2.5 font-mono text-caption font-semibold uppercase',
                         c.numeric && 'text-right',
                         i === 0 && 'sticky left-0 z-10',
                       )}

@@ -85,7 +85,7 @@ describe('Chart', () => {
 
   it('renders grouped bars', () => {
     const { container } = render(<Chart embed={{ ...chart, kind: 'bar' }} />);
-    expect(container.querySelectorAll('rect[fill^="#"]')).toHaveLength(6);
+    expect(container.querySelectorAll('rect[class^="fill-"]')).toHaveLength(6);
   });
 
   it('shows an empty state without data', () => {

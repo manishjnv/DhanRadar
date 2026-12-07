@@ -62,7 +62,7 @@ export function money(v: number, cur: Cur): string {
   if (v >= 1e5) return `₹${(v / 1e5).toFixed(2)} lakh`;
   return `₹${Math.round(v).toLocaleString('en-IN')}`;
 }
-const tone = (x: number) => (x > 0 ? 'text-royal' : x < 0 ? 'text-amber' : 'text-ink');
+const tone = (x: number) => (x > 0 ? 'text-emerald' : x < 0 ? 'text-red' : 'text-ink');
 const LAST = ym(data.last_month);
 const NAMES: Record<Metal, string> = { gold: 'Gold', silver: 'Silver' };
 const unitOf = (k: Key) =>
@@ -81,7 +81,7 @@ function Seg<T extends string>({
           aria-pressed={value === o.v}
           onClick={() => onChange(o.v)}
           className={cn(
-            'min-h-[36px] px-3 text-small font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-royal/50',
+            'min-h-11 px-3 sm:min-h-9 text-small font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-royal/50',
             value === o.v ? 'bg-royal text-white' : 'bg-surface text-ink-secondary hover:bg-surface-2',
           )}
         >
@@ -257,12 +257,12 @@ function PriceView() {
         {[1980, 1990, 2000, 2010, 2020].map((yr) => (
           <text key={yr} x={x((yr - start) * 12)} y={H - 8} textAnchor="middle" fontSize="12" fill="currentColor" className="font-mono">{yr}</text>
         ))}
-        <path d={`${line(p)} L${x(last)},${H - B} L${x(0)},${H - B} Z`} fill="#1E5EFF" fillOpacity="0.07" />
+        <path d={`${line(p)} L${x(last)},${H - B} L${x(0)},${H - B} Z`} className="fill-royal" fillOpacity="0.07" />
         <path d={line(avg, 11)} fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="5 4" />
-        <path d={line(p)} fill="none" stroke="#1E5EFF" strokeWidth="2" strokeLinejoin="round" />
-        <circle cx={x(top)} cy={y(p[top])} r="4.5" fill="#F5A623" stroke="#fff" strokeWidth="1.5" />
+        <path d={line(p)} fill="none" className="stroke-royal" strokeWidth="2" strokeLinejoin="round" />
+        <circle cx={x(top)} cy={y(p[top])} r="4.5" className="fill-amber stroke-surface" strokeWidth="1.5" />
         <text x={x(top) - 8} y={y(p[top]) - 6} textAnchor="end" fontSize="12" fill="currentColor">{ym(d.now.all_time_high.month)}</text>
-        <circle cx={x(last)} cy={y(p[last])} r="4" fill="#1E5EFF" stroke="#fff" strokeWidth="1.5" />
+        <circle cx={x(last)} cy={y(p[last])} r="4" className="fill-royal stroke-surface" strokeWidth="1.5" />
       </svg>
       </div>
     </Card>
@@ -322,7 +322,7 @@ function DecadesView() {
           const h = Math.max(Math.abs(y(r.perYear) - y(0)), 2);
           return (
             <g key={r.label}>
-              <rect x={L + i * bw + bw * 0.14} y={top} width={bw * 0.72} height={h} rx="3" fill={up ? '#1E5EFF' : '#F5A623'} fillOpacity={up ? 0.85 : 1} />
+              <rect x={L + i * bw + bw * 0.14} y={top} width={bw * 0.72} height={h} rx="3" className={up ? 'fill-emerald' : 'fill-red'} />
               <text x={L + i * bw + bw / 2} y={up ? top - 6 : top + h + 14} textAnchor="middle" fontSize="12" fontWeight="600" className="font-mono fill-ink">
                 {W < 480 ? plainPct(r.perYear, 1) : pct(r.perYear)}
               </text>
@@ -356,15 +356,15 @@ function HeatmapView() {
       }
     >
       <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-ink-muted">
-        <span><span className="mr-1 inline-block h-2.5 w-4 rounded-[1px] bg-royal align-middle" />▲ Blue: the price rose</span>
-        <span><span className="mr-1 inline-block h-2.5 w-4 rounded-[1px] bg-amber align-middle" />▼ Orange: the price fell</span>
+        <span><span className="mr-1 inline-block h-2.5 w-4 bg-emerald align-middle" />▲ Green: the price rose</span>
+        <span><span className="mr-1 inline-block h-2.5 w-4 bg-red align-middle" />▼ Red: the price fell</span>
         <span>Stronger colour: bigger change (full colour at 8% or more).</span>
       </p>
       <p className="my-2 rounded-lg border border-line bg-surface-2 px-2 py-1 text-small text-ink-secondary" aria-live="polite">
         {sel && cell != null ? (
           <><span className="font-semibold text-ink">{FULL[MONTHS[sel.m]]} {sel.y}:</span> {pct(cell)}</>
         ) : (
-          'Point at or tap a square to see that month. Each row is a year, each column a month. Read down one column: a month that was reliably good would be blue from top to bottom.'
+          'Point at or tap a square to see that month. Each row is a year, each column a month. Read down one column: a month that was reliably good would be green from top to bottom.'
         )}
       </p>
       <div className="grid grid-cols-[2.6rem_repeat(12,minmax(0,1fr))] gap-px" aria-hidden="true" onMouseLeave={() => setSel(null)}>
@@ -374,7 +374,7 @@ function HeatmapView() {
         ))}
         {grid.map((r) => (
           <React.Fragment key={r.year}>
-            <span className="pr-1 text-right font-mono text-[10px] leading-[10px] text-ink-muted">{r.year % 5 === 0 ? r.year : ''}</span>
+            <span className="pr-1 text-right font-mono text-micro leading-none text-ink-muted">{r.year % 5 === 0 ? r.year : ''}</span>
             {MONTHS.map((_, i) => {
               const c = r.changes[i];
               if (c == null) return <span key={i} className="h-2.5" />;
@@ -385,7 +385,7 @@ function HeatmapView() {
                   key={i}
                   onMouseEnter={() => setSel({ y: r.year, m: i })}
                   onClick={() => setSel({ y: r.year, m: i })}
-                  className={cn('h-2.5 rounded-[1px]', c >= 0 ? 'bg-royal' : 'bg-amber',
+                  className={cn('h-2.5', c >= 0 ? 'bg-emerald' : 'bg-red',
                     sel?.y === r.year && sel.m === i && 'outline outline-2 outline-ink')}
                   style={{ opacity: Math.max(0.12, Math.min(1, Math.abs(c) / 0.08)) }}
                 />
@@ -571,7 +571,7 @@ function BelowPeakView() {
         {[1980, 1990, 2000, 2010, 2020].map((yr) => (
           <text key={yr} x={x((yr - start) * 12)} y={H - 8} textAnchor="middle" fontSize="12" fill="currentColor" className="font-mono">{yr}</text>
         ))}
-        <path d={path} fill="#F5A623" fillOpacity="0.35" stroke="#F5A623" strokeWidth="1.5" />
+        <path d={path} className="fill-red stroke-red" fillOpacity="0.25" strokeWidth="1.5" />
         <text x={(x(idx(longest.peak)) + x(idx(longest.recovered ?? longest.peak))) / 2} y={16} textAnchor="middle" fontSize="12" fill="currentColor">
           Longest wait: {longest.years_to_recover} years
         </text>
@@ -616,7 +616,7 @@ function MonthsView() {
             <span
               className={cn(
                 'block w-full rounded-t-sm group-focus-visible:ring-2 group-focus-visible:ring-royal/50',
-                q.verdict === 'often up' ? 'bg-royal' : q.verdict === 'often down' ? 'bg-amber' : 'bg-ink-muted/40',
+                q.verdict === 'often up' ? 'bg-emerald' : q.verdict === 'often down' ? 'bg-red' : 'bg-ink-muted/40',
                 m.month === q.month && 'outline outline-2 outline-ink',
               )}
               style={{ height: `${q.share_up * 100}%` }}
@@ -675,7 +675,7 @@ function HindsightView() {
               <span className={cn('font-mono font-semibold tabular-nums', tone(q.v.median))}>{pct(q.v.median)}</span>
             </div>
             <div className="mt-1 h-3 rounded-sm bg-surface-2">
-              <div className={cn('h-3 rounded-sm', q.v.median >= 0 ? 'bg-royal' : 'bg-amber')}
+              <div className={cn('h-3 rounded-sm', q.v.median >= 0 ? 'bg-emerald' : 'bg-red')}
                 style={{ width: `${(Math.abs(q.v.median) / max) * 100}%` }} />
             </div>
             <p className="text-caption text-ink-muted">Rose {plainPct(q.v.share_up)} of the time. Worst case {pct(q.v.worst)}.</p>
@@ -719,12 +719,12 @@ function RangeChart({ rows, label }: { rows: { t: string; r: Pcts }[]; label: st
         const cy = T + i * rowH + 36;
         return (
           <g key={q.t}>
-            <text x={L} y={cy - 16} fontSize="12" className="fill-ink" stroke="#fff" strokeWidth="4" paintOrder="stroke">{q.t}</text>
+            <text x={L} y={cy - 16} fontSize="12" className="fill-ink stroke-surface" strokeWidth="4" paintOrder="stroke">{q.t}</text>
             <line x1={x(q.r.p10)} x2={x(q.r.p90)} y1={cy} y2={cy} stroke="currentColor" strokeWidth="2" />
             <line x1={x(q.r.p10)} x2={x(q.r.p10)} y1={cy - 6} y2={cy + 6} stroke="currentColor" strokeWidth="2" />
             <line x1={x(q.r.p90)} x2={x(q.r.p90)} y1={cy - 6} y2={cy + 6} stroke="currentColor" strokeWidth="2" />
-            <rect x={x(q.r.p25)} y={cy - 9} width={Math.max(x(q.r.p75) - x(q.r.p25), 2)} height="18" rx="3" fill="#1E5EFF" fillOpacity={i === 0 ? 0.9 : 0.45} />
-            <path d={`M${x(q.r.p50)},${cy - 9} l8,9 l-8,9 l-8,-9 Z`} fill="#fff" stroke="#0B1F3A" strokeWidth="2" />
+            <rect x={x(q.r.p25)} y={cy - 9} width={Math.max(x(q.r.p75) - x(q.r.p25), 2)} height="18" rx="3" className="fill-royal" fillOpacity={i === 0 ? 0.9 : 0.45} />
+            <path d={`M${x(q.r.p50)},${cy - 9} l8,9 l-8,9 l-8,-9 Z`} className="fill-surface stroke-ink" strokeWidth="2" />
           </g>
         );
       })}
