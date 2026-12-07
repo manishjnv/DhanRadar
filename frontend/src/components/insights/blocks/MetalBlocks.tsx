@@ -105,14 +105,15 @@ function Switches() {
   );
 }
 
-function Card({ title, children, side, table }: {
-  title: string; children: React.ReactNode; side?: React.ReactNode; table?: React.ReactNode;
+/** `chooser`: only the first card of the article shows the Gold/Silver and currency buttons. */
+function Card({ title, children, side, table, chooser }: {
+  title: string; children: React.ReactNode; side?: React.ReactNode; table?: React.ReactNode; chooser?: boolean;
 }) {
   return (
     <figure className="w-full min-w-0 rounded-lg border border-line bg-surface p-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <figcaption className="text-small font-semibold text-ink">{title}</figcaption>
-        <Switches />
+        {chooser && <Switches />}
       </div>
       {side ? (
         <div className="mt-3 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -218,6 +219,7 @@ function PriceView() {
   const fiveYears = Array.from({ length: Math.floor(last / 60) + 1 }, (_, i) => i * 60);
   return (
     <Card
+      chooser
       title={`${NAMES[metal]} in ${cur === 'inr' ? 'rupees' : 'US dollars'}, 1975 to ${LAST}: about ${Math.round(mult)} times higher, with long flat and falling stretches`}
       table={
         <Table
@@ -235,7 +237,7 @@ function PriceView() {
           </div>
       <p className="my-2 text-small text-ink-secondary" role="status">
         Showing {NAMES[metal].toLowerCase()} in {cur === 'inr' ? 'rupees' : 'US dollars'} ({unitOf(key)}). The buttons
-        above change every chart on this page. Each line on the left of the chart is about double the line below it,
+        above change every chart on this page, so set them here. Each line on the left of the chart is about double the line below it,
         so the same % change looks the same size in every decade.
       </p>
       <p className="mb-1 flex flex-wrap gap-x-4 text-caption text-ink-muted" aria-hidden="true">
