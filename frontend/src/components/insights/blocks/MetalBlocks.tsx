@@ -299,8 +299,8 @@ function DecadesView() {
     <Card
       title={`${NAMES[metal]}, growth per year in each decade: from ${pct(worst.perYear)} (${worst.label}) to ${pct(best.perYear)} (${best.label})`}
       table={<Table head={['Period', 'Average growth per year']} rows={rows.map((r) => [r.label, pct(r.perYear)])} />}
-      side={
-        <>
+    >
+      <div className="mb-2 grid grid-cols-1 items-center gap-x-4 gap-y-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <div className="grid grid-cols-2 gap-2">
             <Stat label={`Strongest: ${best.label}`} value={pct(best.perYear)} cls={tone(best.perYear)} note="a year" />
             <Stat label={`Weakest: ${worst.label}`} value={pct(worst.perYear)} cls={tone(worst.perYear)} note="a year" />
@@ -310,9 +310,7 @@ function DecadesView() {
             ends in {LAST}. A person who held for only one decade could get a very different result from the 50-year
             average.
           </p>
-        </>
-      }
-    >
+      </div>
       <div ref={ref}>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" className="block h-auto text-ink-muted"
         aria-label={`Average growth per year of ${NAMES[metal]} in each decade. ${rows.map((r) => `${r.label}: ${pct(r.perYear)}`).join('. ')}.`}>
@@ -543,8 +541,8 @@ function BelowPeakView() {
           ])}
         />
       }
-      side={
-        <>
+    >
+      <div className="mb-2 grid grid-cols-1 items-center gap-x-4 gap-y-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <div className="grid grid-cols-2 gap-2">
             <Stat label="Deepest fall" value={pct(d.roughness.deepest_fall, 0)} cls={tone(d.roughness.deepest_fall)} />
             <Stat label="Longest wait" value={`${longest.years_to_recover} years`} note={`${ym(longest.peak)} to ${ym(longest.recovered ?? '')}`} />
@@ -554,9 +552,7 @@ function BelowPeakView() {
         saw the same price again only in {ym(longest.recovered ?? '')}.
         {open && ` The price is now ${plainPct(open.depth)} below its ${ym(open.peak)} peak.`}
       </p>
-        </>
-      }
-    >
+      </div>
       <div ref={ref}>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" className="block h-auto text-ink-muted"
         aria-label={`${NAMES[metal]} price compared with its earlier peak, 1975 to ${LAST}. The deepest fall was ${plainPct(d.roughness.deepest_fall)}. The longest wait to get back was ${longest.years_to_recover} years, from ${ym(longest.peak)} to ${ym(longest.recovered ?? '')}.`}>
